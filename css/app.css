@@ -23,7 +23,7 @@ img{max-width:100%;display:block}button,input,select,textarea{font:inherit;color
 .chip[aria-pressed=true],.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 #shell .chip{border-color:#ffffff57;color:var(--onshell)}#shell .chip[aria-pressed=true]{background:#fbfcf8;color:#15180f;border-color:#fbfcf8}#which{margin-left:auto}
 .scroll{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*max(16px,4vw));padding:3px max(16px,4vw)}.scroll::-webkit-scrollbar{display:none}.scroll>*{flex:none}
-#nav{position:fixed;z-index:20;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--paper);color:var(--soft);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom,0)}
+#nav{position:fixed;z-index:20;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);background:var(--paper);color:var(--soft);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom,0)}
 #nav a{display:grid;justify-items:center;gap:2px;padding:8px 2px 9px;text-decoration:none;color:inherit;font-size:13px;font-weight:560}#nav a[aria-current]{color:var(--ink)}#nav a[aria-current] svg{color:var(--lining)}#nav :focus-visible{outline-color:var(--ink)!important;outline-offset:-4px}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media(min-width:860px){body{padding-bottom:0}#nav{position:static;display:flex;gap:4px;border:0;background:none;color:#ffffffc9;padding:0;margin-left:14px}#nav a{display:block;padding:9px 13px;font-size:16px}#nav svg{display:none}#nav a[aria-current]{color:#fff;box-shadow:inset 0 -3px var(--lining)}}
@@ -113,3 +113,14 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);width:min(620
 article.rev{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.flags{display:grid;gap:7px;font-size:15px}.rev summary,.sh summary{cursor:pointer;min-height:40px;font-weight:560;font-size:15px;overflow-wrap:anywhere}.rev details .form{margin-top:6px}.stick{position:sticky;bottom:-1px;background:var(--paper);padding:12px 18px;margin:0 -18px -26px;border-top:1px solid var(--rule);z-index:2}
 .strip-f{display:flex;gap:4px;flex-wrap:wrap}.strip-f img{height:74px;border-radius:2px;animation:pop .25s}@keyframes pop{from{transform:scale(.8);opacity:0}}
 .zoomed{position:fixed;inset:0;z-index:5;background:#0e110a;display:grid;place-items:center;padding:14px}.zoomed img{max-width:100%;max-height:94dvh;object-fit:contain}
+
+/* saving, laundry, and picking what is dirty */
+.saved{display:inline-flex;gap:5px;align-items:center;min-height:42px;font-size:14px;color:var(--soft)}.saved svg{width:18px;height:18px;stroke-width:2.6;color:var(--good)}
+.loads{display:grid;gap:0;margin-top:10px}.loads section{padding:14px 0 16px;border-top:2px dashed var(--stitch)}.loads section:first-child{border-top:0}.loads .row{flex-wrap:nowrap}.loads .btn{flex:none}.wear-strip{display:flex;gap:10px;overflow-x:auto;margin-top:10px;padding-bottom:4px}.wear-strip button{flex:0 0 92px;height:100px}.wear-strip img{width:100%;height:100%;object-fit:contain}
+.btn.filebtn svg{width:22px;height:22px;margin-right:7px;vertical-align:-5px}
+.worn{display:grid;margin-top:12px}.worn>div,.pick3{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}.worn .plate,.pick3 .plate,.kindrow .plate{height:60px;display:flex;justify-content:center}.worn img,.pick3 img,.kindrow img{width:100%;height:100%;object-fit:contain}.worn small,.pick3 small{display:block;font-size:14px}.worn .trk{display:block;height:8px;margin-top:5px;background:var(--wash);border-radius:2px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule)}.worn .trk i{display:block;height:100%;background:var(--good)}.worn .trk i.low{background:var(--lining)}
+.pick3 .seg{flex-wrap:nowrap}.pick3 .chip{padding:0 11px}.pick3>span{line-height:1.3}
+.pilepic{margin:0 -18px;background:#15180f;height:min(34vh,260px)}.pilepic img{width:100%;height:100%;object-fit:cover}.dot{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px #0003;flex:none}
+.kindrow{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:start;border-top:1px solid var(--rule);padding-top:14px}.kindrow .plate{height:112px}.kindrow .chip{min-height:40px;padding:0 11px}.filebtn select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+/* studio shots sit on a lit white sweep */
+.two-up .clean{background:radial-gradient(120% 90% at 42% 30%,#fff 0 45%,#eceeea 78%,#dfe2dc)}.two-up .clean img{padding:10px 10px 34px}

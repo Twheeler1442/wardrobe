@@ -2,8 +2,8 @@
    so the app still works on GitHub Pages or offline. */
 (function (root) {
 'use strict';
-let ask = null, mcp = null, lim = null, ready; const E = Engine;
-const init = () => ready = ready || (async () => { const c = root.claude; if (!c || !c.use) return; try { ask = await c.use('sample'); if (ask) lim = await ask.limits().catch(() => null); } catch (e) { } try { mcp = await c.use('mcp'); } catch (e) { } })();
+let ask = null, mcp = null, dl = null, lim = null, ready; const E = Engine;
+const init = () => ready = ready || (async () => { const c = root.claude; if (!c || !c.use) return; try { ask = await c.use('sample'); if (ask) lim = await ask.limits().catch(() => null); } catch (e) { } try { mcp = await c.use('mcp'); } catch (e) { } try { dl = await c.use('downloads'); } catch (e) { } })();
 const can = { get text() { return !!ask; }, get photos() { return !!(ask && lim && lim.images); }, get search() { return !!(ask && lim && lim.webSearch); }, get calendar() { return !!mcp; }, get batch() { return Math.max(1, Math.min(8, lim && lim.images && lim.images.maxCount || 4)); } };
 const SAY = { not_granted: 'Claude access was declined for this page.', rate_limited: 'Claude is busy or at your usage limit. Try again in a bit.', sampling_disabled: 'Claude is not available on this account.', image_rejected: 'That photo could not be read. Try a JPEG or PNG.', invalid_json: 'Claude gave an unreadable answer. Try again.' };
 const why = e => SAY[e && e.code] || 'Could not reach Claude. Try again.', off = e => { if (e && ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled'].includes(e.code)) ask = null; };
@@ -16,6 +16,7 @@ const FIELDS = `"image": which picture, counting from 1,
 "color": main fabric color as #rrggbb as it would look in neutral daylight, correcting for shadow and warm bulbs,
 "color2": second color as #rrggbb or null, "pattern": "solid"|"stripe"|"plaid"|"heather"|"camo",
 "box": [x, y, width, height] of the whole garment as fractions of that picture from the top left,
+"turn": how many degrees clockwise to turn the picture so the garment is upright with its collar or waistband at the top: 0, 90, 180 or 270,
 "view": "full" if nearly all of it is visible, "partial" if a good part is hidden, "edge" if you only see it side-on,
 "brand": text you can actually read or null, "size": only if readable or null, "fabric": best guess such as "Cotton twill", "fit": such as "Slim" or null,
 "note": one plain sentence with the details that set it apart, such as pockets, collar, buttons, fading,
@@ -28,10 +29,21 @@ Reply with only a JSON array. Each entry: {${FIELDS}}.
 If a picture is a close-up of a care or brand label instead of a garment, add {"image": number, "label": true, "brand": text or null, "size": text or null, "fabric": text such as "98% cotton, 2% elastane" or null, "care": short plain washing instruction or null, "made": country or null} for it.
 Type meanings: ${TYPE_LIST}. Pick the closest type. If there is no clothing at all, reply [].`, { images: blobs, modelTier: 'default' });
   return (Array.isArray(r) ? r : []).filter(g => g && (g.label || E.TYPES[g.type])).slice(0, 60).map(g => { const image = Math.min(n, Math.max(1, Math.round(+g.image) || 1)) - 1, base = { image, brand: str(g.brand, 40), size: str(g.size, 24), fabric: str(g.fabric), care: str(g.care, 90), made: str(g.made, 40) }; if (g.label) return { ...base, label: true };
-    const b = Array.isArray(g.box) && g.box.length === 4 ? g.box.map(Number) : null, okb = b && b.every(Number.isFinite) && b[2] > .03 && b[3] > .03, s = k => num(g.sure && g.sure[k], 0, 1) ?? .5; return { ...base, name: str(g.name) || E.TYPES[g.type].label, type: g.type, color: hex(g.color), color2: hex(g.color2) || undefined, pattern: ['stripe', 'plaid', 'heather', 'camo'].includes(g.pattern) ? g.pattern : 'solid', box: okb ? { x: b[0], y: b[1], w: b[2], h: b[3] } : null, view: ['partial', 'edge'].includes(g.view) ? g.view : 'full', fit: str(g.fit, 30), note: str(g.note, 160), sure: { type: s('type'), color: s('color'), fabric: s('fabric') } }; });
+    const b = Array.isArray(g.box) && g.box.length === 4 ? g.box.map(Number) : null, okb = b && b.every(Number.isFinite) && b[2] > .03 && b[3] > .03, s = k => num(g.sure && g.sure[k], 0, 1) ?? .5; return { ...base, name: str(g.name) || E.TYPES[g.type].label, type: g.type, color: hex(g.color), color2: hex(g.color2) || undefined, pattern: ['stripe', 'plaid', 'heather', 'camo'].includes(g.pattern) ? g.pattern : 'solid', box: okb ? { x: b[0], y: b[1], w: b[2], h: b[3] } : null, view: ['partial', 'edge'].includes(g.view) ? g.view : 'full', turn: [90, 180, 270].includes(+g.turn) ? +g.turn : 0, fit: str(g.fit, 30), note: str(g.note, 160), sure: { type: s('type'), color: s('color'), fabric: s('fabric') } }; });
 }
 /* a photo of the tag sewn into a garment -> brand, size, fabric, care */
 async function label(blob) { const r = await ask.json('This is a close-up of a clothing label. Read it. Reply with only JSON: {"brand": text or null, "size": text or null, "fabric": text such as "98% cotton, 2% elastane" or null, "care": short plain washing instruction or null, "made": country or null}. Use null for anything you cannot read. Translate care symbols into words.', { images: [blob], modelTier: 'default' }); const o = {}; for (const [k, n] of [['brand', 40], ['size', 24], ['fabric', 60], ['care', 90], ['made', 40]]) { const v = str(r && r[k], n); if (v) o[k] = v; } return o; }
+/* a photo of a pile, basket or folded stack -> which of the owned pieces are in it.
+   sheets: numbered contact sheets of the closet, so the match is made by eye and not by name */
+async function laundry(photo, items, sheets) {
+  const list = items.map((i, n) => `${n + 1}: ${i.name}, ${E.TYPES[i.type].label}, ${i.color}${i.color2 ? ' and ' + i.color2 : ''}, ${i.pattern || 'solid'}${i.brand ? ', ' + i.brand : ''}`).join('\n').slice(0, 14000);
+  const r = await ask.json(`Picture 1 is someone's laundry: a pile, basket, hamper, bed or folded stack. ${sheets.length ? `The other ${sheets.length === 1 ? 'picture is a numbered contact sheet' : 'pictures are numbered contact sheets'} of clothes they own. ` : ''}Say which owned pieces you can actually see in picture 1. Match on fabric color, pattern, texture and trim. Clothes in a pile are crumpled and partly hidden, so a sleeve or a waistband is enough if it clearly matches, but do not guess. Ignore socks, underwear, towels and bedding.
+Owned pieces, as number: name, type, color, pattern
+${list}
+Reply with only JSON: {"found": [{"n": number from the list, "sure": 0 to 1, "where": two to five words on where it is in the photo}], "unknown": [{"name": short plain name, "type": one of ${Object.keys(E.TYPES).join('|')}, "color": "#rrggbb"}] for clothes you can see that are not on the list, at most 6, "clean": true only if the clothes are neatly folded or freshly hung, otherwise false}.`, { images: [photo, ...sheets], modelTier: 'default' });
+  const seen = new Set(), found = (Array.isArray(r && r.found) ? r.found : []).map(f => ({ i: items[Math.round(+f.n) - 1], sure: num(f.sure, 0, 1) ?? .5, where: str(f.where, 40) })).filter(f => f.i && !seen.has(f.i.id) && seen.add(f.i.id)).sort((a, b) => b.sure - a.sure);
+  return { found, clean: r && r.clean === true, unknown: (Array.isArray(r && r.unknown) ? r.unknown : []).filter(u => u && E.TYPES[u.type]).slice(0, 6).map(u => ({ name: str(u.name) || E.TYPES[u.type].label, type: u.type, color: hex(u.color) || '#888888' })) };
+}
 /* free text -> constraints for the engine. Claude never picks the outfit. */
 async function request(text, items, wx) {
   const list = items.filter(i => (i.status || 'clean') === 'clean').map(i => `${i.id}: ${i.name}`).join('\n').slice(0, 9000);
@@ -54,5 +66,7 @@ async function forecast(place, from, to) {
   const r = await ask.json(`Search the web for the weather forecast for ${JSON.stringify(place)} from ${from} to ${to}. Reply with only JSON: {"days": [{"date": "YYYY-MM-DD", "hi": high in Fahrenheit, "lo": low in Fahrenheit, "rain": chance of rain or snow 0-100}], "source": site name, "url": page url, "typical": true if a date is beyond the forecast and you used typical weather}. One entry for every date.`, { webSearch: true, modelTier: 'default' });
   const days = (r.days || []).map(d => ({ date: String(d.date), hi: num(d.hi, -60, 130), lo: num(d.lo, -60, 130), rain: num(d.rain, 0, 100) ?? 0 })).filter(d => d.hi !== null && d.lo !== null); if (!days.length) throw new Error('weather'); return { days, source: String(r.source || 'web').slice(0, 40), url: /^https:\/\//.test(r.url) ? r.url : null, typical: !!r.typical };
 }
-root.AI = { init, can, tag, label, request, calendar, forecast, why, off, get canForecast() { return !root.claude || can.search; } };
+root.AI = { init, can, tag, label, laundry, request, calendar, forecast, why, off, get canFile() { return !root.claude || !!dl; },
+  /* hands the person a file: through Claude there, as a normal download anywhere else */
+  async file(name, blob) { if (dl) return dl.save({ filename: name, data: blob }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }, get canForecast() { return !root.claude || can.search; } };
 })(self);
