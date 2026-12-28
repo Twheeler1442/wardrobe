@@ -2,11 +2,15 @@
   "name": "loadout",
   "version": "1.0.0",
   "private": true,
-  "description": "A digital closet that scores every outfit you own, learns your taste, and packs for you.",
+  "description": "Digital closet that learns your style: outfit scoring, taste learning, packing and gap finding.",
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "python3 -m http.server 8080",
     "garments": "python3 tools/render_garments.py",
     "benchmark": "node tools/benchmark.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Twheeler1442/wardrobe.git"
   }
 }

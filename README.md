@@ -1,10 +1,23 @@
 # Loadout
 
-A digital closet that scores every outfit you own, learns your taste, packs for trips, and tells you what is missing.
+**A digital closet that learns your style.** Add clothes by photo or video, get outfits scored for weather, occasion and taste, pack trips with fewer pieces, and see what your wardrobe is missing.
+
+<img src="docs/demo.gif" alt="Swiping through three outfits, opening a jacket, answering a taste question, then the packing and gap screens" width="300" align="right">
+
+**Why it is different**
+
+- **Outfits come from code you can read and test**, not from asking a chatbot. Every score is broken down.
+- **It learns you.** It asks which of two outfits you would wear and picks the questions that teach it the most.
+- **It knows what is clean.** Dirty, packed and at-the-cleaners pieces are never suggested.
+- **It does the math** on packing light and on whether that new jacket is worth buying.
+
+Claude does the two jobs it is good at: reading photos and reading plain-English requests. Without Claude, the app still works.
+
+[What it does](#what-it-does) · [Adding clothes](#adding-clothes) · [How it works](#how-it-works) · [Run it](#run-it) · [Your data](#your-data) · [Limits](#limits)
+
+<br clear="right">
 
 ![Today, Taste, Pack and Gaps on a phone](docs/screens.webp)
-
-Most closet apps ask a language model to pick your clothes. Here the picking is done by code you can read and test. Claude is used for the two jobs it is good at: reading photos and reading plain-English requests.
 
 ## What it does
 
@@ -13,8 +26,18 @@ Most closet apps ask a language model to pick your clothes. Here the picking is 
 | **Today** | Scores every combination of clean clothes for the weather and occasion, then shows three looks: the best match, a different direction, and a wild card that tests your taste. Swap, hold or leave out any piece. Every score is broken down. |
 | **Closet** | Add clothes by photo or by filming the rail, with a shooting guide built in. Each piece keeps its original photo beside a cleaned-up copy, plus size, fabric, care, what it goes with, wears, cost per wear and where it is. Wearing an outfit sends pieces to the wash when they are due. |
 | **Taste** | Asks "which would you wear?", choosing the pair whose answer would teach it the most. Shows what it learned and how unsure it still is. |
-| **Pack** | Finds the smallest set of clothes that covers every plan and workout without wearing anything past its wash limit. |
+| **Pack** | Searches for a small set of clothes that covers every plan and workout without wearing anything past its wash limit. |
 | **Gaps** | Maps good outfits across 25 situations, tries on possible buys against everything you own, and answers "should I buy this?" |
+
+## Adding clothes
+
+![Add screen, video guide, checking a photo, and a finished piece with its original beside the cleaned copy](docs/adding.webp)
+
+1. **Shoot it.** Take photos, pick several at once, or film the whole rail.
+2. **Check it.** See the original beside the cleaned-up copy, fix the edges, retake, or skip. Nothing saves until you say so.
+3. **Wear it.** Three tops, two bottoms and one pair of shoes are enough for the first outfits.
+
+No photo? Pick a type and color and the app draws the piece for you.
 
 ## How it works
 
@@ -60,6 +83,12 @@ It is plain HTML, CSS and JavaScript with no build step, so GitHub Pages can ser
 | Calendar | No | Google Calendar |
 | Your closet is saved in | This browser | Your private Claude storage |
 
+## Your data
+
+- **Your closet is separate from the sample.** Nothing you add ends up in this repo.
+- **On GitHub Pages or locally**, everything stays in your browser. Clearing site data deletes it. A forecast lookup sends the city and dates to Open-Meteo.
+- **In Claude**, your closet is saved to your own private storage. Photos, stills from videos and typed requests go to Claude when you use those features. The video itself does not.
+
 ## Layout
 
 ```
@@ -72,13 +101,17 @@ js/art.js       garment pictures and tinting
 js/views.js     markup        js/app.js   state and actions
 js/demo.js      the sample wardrobe
 tools/          garment renderer, taste seed, benchmark
-test/           engine tests
+test/           engine tests, run on every pull request
+docs/           design notes and the pictures above
 ```
+
+The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 
 The sample wardrobe is invented. Its pictures are drawn by `tools/render_garments.py`, and its "original photos" by `tools/render_shots.py`, so there are no real photos or brands in this repo.
 
 ## Limits
 
+- Claude's photo, video and label reading has been tested with simulated replies and made-up photos, not yet with a real closet.
 - Cleanup struggles when a garment is close in color to what is behind it. "Keep more", "Remove more" and the drawing option are there for that.
 - Menswear basics only. No dresses, skirts or suits as a set.
 - Style rules are one opinion, written down. Taste learning is what bends them toward you.
