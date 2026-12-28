@@ -18,6 +18,7 @@ async function tint(i) {
 function url(i) { const k = key(i); return cache.get(k) || (k[0] === 's' ? `img/${i.id}.webp` : ''); }
 function make(i) { const k = key(i); if (cache.has(k)) return Promise.resolve(cache.get(k)); if (!wait.has(k)) wait.set(k, (k[0] === 'p' ? Store.photo(i.photo) : k[0] === 's' ? Promise.resolve(`img/${i.id}.webp`) : tint(i)).catch(() => `img/base/${i.type}.webp`).then(u => { cache.set(k, u); return u; })); return wait.get(k); }
 /* <img data-g="id"> gets its picture here, after the markup is on the page */
-function fill(el, find) { el.querySelectorAll('img[data-g]').forEach(im => { const i = find(im.dataset.g); if (!i) return; const u = url(i); if (u) { if (im.getAttribute('src') !== u) im.src = u; } else make(i).then(v => { if (im.isConnected) im.src = v; }); }); }
-root.Art = { url, make, fill };
+const hasOrig = i => !!(i && (i.orig || SAMPLE.has(i.id))), orig = i => i.orig ? Store.photo(i.orig) : Promise.resolve(`img/shots/${i.id}.webp`);
+function fill(el, find) { el.querySelectorAll('img[data-g]').forEach(im => { let i = find(im.dataset.g); if (!i) return; if (im.dataset.v === 'orig') { orig(i).then(u => { if (im.isConnected) im.src = u; }).catch(() => { }); return; } if (im.dataset.v === 'draw') i = { ...i, clean: true, sample: false }; const u = url(i); if (u) { if (im.getAttribute('src') !== u) im.src = u; } else make(i).then(v => { if (im.isConnected) im.src = v; }); }); }
+root.Art = { url, make, fill, hasOrig, orig };
 })(self);

@@ -63,7 +63,7 @@ function warmth(all, inner, w) {
   return Math.exp(-((short / .34) ** 2) - (over / .55) ** 2 - (hot / .35) ** 2);
 }
 /* temperature range an outfit covers, with and without its outer layer */
-const comfort = look => { const o = look.outer ? (TYPES[look.outer.type].clo) : 0, all = CORE.concat('hat').reduce((s, k) => s + (look[k] ? look[k].clo ?? TYPES[look[k].type].clo : 0), 0); return { from: Math.round(76 - 24 * (all + .12)), to: Math.round(Math.min(90, 76 - 24 * Math.max(0, all - o - .55))) }; };
+const comfort = look => { const o = look.outer ? look.outer.clo ?? TYPES[look.outer.type].clo : 0, all = CORE.concat('hat').reduce((s, k) => s + (look[k] ? look[k].clo ?? TYPES[look[k].type].clo : 0), 0); return { from: Math.round(76 - 24 * (all + .12)), to: Math.round(Math.min(90, 76 - 24 * Math.max(0, all - o - .55))) }; };
 
 /* ---------- style ---------- */
 const HUE = [[0, .97], [25, .93], [60, .8], [95, .5], [130, .62], [160, .88], [180, .92]];
@@ -214,7 +214,9 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- wear and laundry ---------- */
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function wear(items, ids, now = new Date()) { const s = new Set(ids), day = iso(now); return items.map(i => { if (!s.has(i.id)) return i; const t = TYPES[i.type], since = (i.since || 0) + 1; return { ...i, wears: (i.wears || 0) + 1, since, last: day, status: t.wash && since >= t.wash ? 'wash' : i.status || 'clean' }; }); }
+/* wears before washing: the owner's own number if set, else the usual for that type */
+const washOf = i => i.wash ?? TYPES[i.type].wash;
+function wear(items, ids, now = new Date()) { const s = new Set(ids), day = iso(now); return items.map(i => { if (!s.has(i.id)) return i; const w = washOf(i), since = (i.since || 0) + 1; return { ...i, wears: (i.wears || 0) + 1, since, last: day, status: w && since >= w ? 'wash' : i.status || 'clean' }; }); }
 const launder = items => items.map(i => i.status === 'wash' ? { ...i, status: 'clean', since: 0 } : i);
 
 /* ---------- packing: fewest litres that still cover every plan ----------
@@ -225,7 +227,7 @@ function pack(items, trip, taste, opt = {}) {
   needs.sort((a, b) => a.day - b.day); const missing = [], plans = [];
   for (const n of needs) { const L = generate(items, { occ: n.occ, hi: n.w.hi, lo: n.w.lo, rain: n.w.rain, noFresh: true }, { taste, anyState: opt.anyState, keep: 700 }).looks; if (!L.length) { missing.push(n); continue; }
     const top = L[0].score, ok = L.filter(l => l.score > Math.max(.45, top * .86)); plans.push({ n, best: L[0], list: ok.slice(0, 60).concat(ok.slice(60).filter((_, i) => i % 4 === 0)).slice(0, 170) }); }
-  const by = new Map(items.map(i => [i.id, i])), vol = id => TYPES[by.get(id).type].vol, cap1 = id => { const w = TYPES[by.get(id).type].wash; return w ? Math.max(1, w - (by.get(id).since || 0)) : 99; };
+  const by = new Map(items.map(i => [i.id, i])), vol = id => TYPES[by.get(id).type].vol, cap1 = id => { const w = washOf(by.get(id)); return w ? Math.max(1, w - (by.get(id).since || 0)) : 99; };
   const run = pick => { const B = opt.beam || 90; let beam = [{ use: new Map(), v: 0, c: 0, sel: [] }];
     for (const p of plans) { const nx = []; for (const b of beam) for (const l of p.list) { let v = b.v, bad = 0; const ids = idsOf(l); for (const id of ids) { const u = b.use.get(id) || 0; if (!u) v += vol(id); else if (u >= cap1(id)) bad += 1; } if (bad) continue;
         const prev = b.sel[b.sel.length - 1], rep = prev && prev.look.top.id === l.look.top.id ? .5 : 0, same = b.sel.some(s => s.key === l.key) ? 2.5 : 0; nx.push({ b, l, ids, v, c: b.c + (p.best.score - l.score) * 15 + rep + same }); if (pick) break; }
@@ -260,6 +262,14 @@ function* candidateSteps(items, cov, cands, taste, life = LIFE) {
     const dup = twin && twin[1] < .11 ? twin[0] : null; out.push({ item: c, plus, val: dup ? val * .4 : val, cell: bestCell, twin: dup, perOutfit: c.price && plus ? c.price / plus : null }); yield ++k / cands.length; }
   return out.sort((a, b) => b.val - a.val);
 }
+/* what this piece goes best with, from the best outfits it can be part of */
+function partners(items, id, taste, n = 6) {
+  const it = items.find(i => i.id === id), t = it && TYPES[it.type]; if (!t || !CORE.includes(t.slot)) return []; const f = it.f ?? t.f, occ = Object.entries(OCC).filter(([k]) => f < 1.4 ? k === 'gym' : k !== 'gym').sort((a, b) => Math.abs(a[1].t - f) - Math.abs(b[1].t - f)).slice(0, 2).map(e => e[0]), warm = (it.clo ?? t.clo) > .9 ? [30, 20] : t.short ? [86, 74] : [66, 48], sum = new Map();
+  for (const o of occ) for (const T of warm) generate(items, { occ: o, hi: T + 7, lo: T - 7, rain: 0, noFresh: true }, { taste, anyState: true, only: { slot: t.slot, id }, keep: 120 }).looks.slice(0, 40).forEach((l, r) => CORE.forEach(s => { const p = l.look[s]; if (p && p.id !== id) sum.set(p.id, (sum.get(p.id) || 0) + l.score / (1 + r * .06)); }));
+  const used = {}, out = []; for (const [k] of [...sum].sort((a, b) => b[1] - a[1])) { const p = items.find(i => i.id === k), s = TYPES[p.type].slot; if ((used[s] = (used[s] || 0) + 1) <= 2) out.push(p); if (out.length >= n) break; } return out;
+}
+/* a piece already in the closet that is probably the same thing */
+function twinOf(items, g) { const c = oklch(g.color); return items.filter(i => i.type === g.type && (i.pattern || 'solid') === (g.pattern || 'solid')).map(i => [i, dE(oklch(i.color), c)]).filter(x => x[1] < .065).sort((a, b) => a[1] - b[1]).map(x => x[0])[0] || null; }
 const drain = g => { let r; do r = g.next(); while (!r.done); return r.value; };
 
 /* ---------- reading a request without Claude ---------- */
@@ -272,6 +282,6 @@ function readAsk(text, items = []) {
 }
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const E = { TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, threeLooks, pickPair, reasons, wear, launder, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
+const E = { TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, threeLooks, pickPair, reasons, wear, launder, washOf, partners, twinOf, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
 if (typeof module !== 'undefined' && module.exports) module.exports = E; root.Engine = E;
 })(typeof self !== 'undefined' ? self : globalThis);

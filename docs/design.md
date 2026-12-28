@@ -22,10 +22,13 @@
 - **Each garment is its own saved record**, so editing one piece cannot damage the rest.
 - **Two closets.** The sample is always there and never mixes with yours.
 - **Every Claude feature has a fallback**, so the public version works without an account.
+- **Photos and video come first.** Adding by hand is a small link at the bottom, for things you cannot shoot.
+- **Keep the original.** Cleanup can be wrong, so it never replaces the real photo and can be redone from it.
+- **Frames, not video, go to Claude.** Faster, cheaper and more private.
 - **Look.** A flight jacket: sage shell, nickel zipper, orange lining. The zipper pull marks which of the three looks you are on.
 
 ## Next
 
-1. Flat-lay redraws of real photos through an image model, tested on a few pieces first.
+1. Flat-lay redraws of real photos through an image model, as a third picture beside the original and the cleaned copy.
 2. A morning view that reads the calendar and forecast on its own.
 3. Dresses, skirts and suits.
