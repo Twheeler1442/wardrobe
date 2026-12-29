@@ -15,7 +15,7 @@ const TYPES = {
   vest: T('outer', 'Puffer vest', 2.3, .5, 3, 25, .3), shell: T('outer', 'Rain shell', 2, .35, 2, 25, 1), parka: T('outer', 'Parka', 2.2, 1.55, 8, 30, .8), blazer: T('mid', 'Blazer', 4.2, .36, 4, 12, 0), overcoat: T('outer', 'Overcoat', 4.2, 1.1, 7, 40, .3),
   jeans: T('bottom', 'Jeans', 2.6, .26, 2.2, 8, 0, { denim: 1 }), chinos: T('bottom', 'Chinos', 3.3, .22, 1.8, 4), trousers: T('bottom', 'Dress pants', 4.4, .24, 1.8, 6), joggers: T('bottom', 'Joggers', 1.5, .26, 1.8, 2),
   cargo: T('bottom', 'Cargo pants', 1.9, .26, 2.2, 4), shorts: T('bottom', 'Shorts', 2, .09, 1, 3, 0, { short: 1 }), gymshorts: T('bottom', 'Gym shorts', 1, .06, .6, 1, 0, { short: 1 }),
-  sneaker: T('shoes', 'Sneakers', 2.6, .04, 3.6, 0, .2), runner: T('shoes', 'Running shoes', 1.2, .04, 3.6, 0, .2), chelsea: T('shoes', 'Chelsea boots', 3.5, .1, 4.6, 0, .7, { boot: 1 }), workboot: T('shoes', 'Work boots', 2.3, .13, 6, 0, .9, { boot: 1 }),
+  sneaker: T('shoes', 'Sneakers', 2.6, .04, 3.6, 0, .2), runner: T('shoes', 'Running shoes', 1.2, .04, 3.6, 0, .2), chelsea: T('shoes', 'Dress boots', 3.5, .1, 4.6, 0, .7, { boot: 1 }), workboot: T('shoes', 'Work boots', 2.3, .13, 6, 0, .9, { boot: 1 }),
   derby: T('shoes', 'Dress shoes', 4.6, .06, 4, 0, .3), loafer: T('shoes', 'Loafers', 3.9, .05, 3.2, 0, .2),
   belt: T('belt', 'Belt', 3, 0, .4, 0), cap: T('hat', 'Cap', 1.6, .03, .8, 10), beanie: T('hat', 'Beanie', 2, .14, .4, 12),
 };
@@ -216,8 +216,25 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /* wears before washing: the owner's own number if set, else the usual for that type */
 const washOf = i => i.wash ?? TYPES[i.type].wash;
-function wear(items, ids, now = new Date()) { const s = new Set(ids), day = iso(now); return items.map(i => { if (!s.has(i.id)) return i; const w = washOf(i), since = (i.since || 0) + 1; return { ...i, wears: (i.wears || 0) + 1, since, last: day, status: w && since >= w ? 'wash' : i.status || 'clean' }; }); }
-const launder = items => items.map(i => i.status === 'wash' ? { ...i, status: 'clean', since: 0 } : i);
+/* clothes worn against the body, as opposed to coats, shoes, belts and hats, which only go by their count */
+const daily = i => { const t = TYPES[i.type], w = washOf(i); return ['top', 'mid', 'bottom'].includes(t.slot) && w > 0 && w < 10; };
+/* how 'all': picking an outfit makes its everyday clothes dirty. how 'due': only pieces that have reached their wash count. */
+function wear(items, ids, now = new Date(), how = 'due') { const s = new Set(ids), day = iso(now); return items.map(i => { if (!s.has(i.id)) return i; const w = washOf(i), since = (i.since || 0) + 1; return { ...i, wears: (i.wears || 0) + 1, since, last: day, status: w && since >= w || how === 'all' && daily(i) ? 'wash' : i.status || 'clean' }; }); }
+const pickIds = ids => ids ? new Set(ids) : null;
+/* no ids: everything dirty comes back clean */
+const launder = (items, ids) => { const s = pickIds(ids); return items.map(i => (s ? s.has(i.id) : i.status === 'wash') ? { ...i, status: 'clean', since: 0 } : i); };
+const soil = (items, ids) => { const s = pickIds(ids); return items.map(i => s.has(i.id) ? { ...i, status: 'wash' } : i); };
+
+/* Sorts the hamper into loads by what the label says first, then fabric, then colour. */
+const LOADS = { white: ['Whites and lights', 'Warm water. Keep darks out.'], dark: ['Darks', 'Cold water, inside out so they stay dark.'], color: ['Colors', 'Cold water, tumble dry low.'], gentle: ['Gentle', 'Cold, gentle cycle, lay flat to dry.'], pro: ['For the cleaners', 'Do not machine wash these.'] };
+function loadOf(i) {
+  const t = TYPES[i.type], care = String(i.care || '').toLowerCase(), cloth = String(i.fabric || '').toLowerCase(), c = oklch(i.color), wool = /wool|cashmere|merino|silk|tweed|suede|leather/.test(cloth);
+  if (/dry.?clean/.test(care) && !/(not|never|no|avoid)\W+(\w+\W+)?dry.?clean/.test(care)) return 'pro'; if (/hand.?wash|gentle|delicate|lay flat/.test(care)) return 'gentle'; if (!care && (i.type === 'blazer' || i.type === 'overcoat' || wool && ['bottom', 'outer'].includes(t.slot))) return 'pro';
+  if (!/machine/.test(care) && (wool || t.slot === 'outer' && !t.denim || t.knit && !/cotton/.test(cloth))) return 'gentle'; return c.L > .78 && c.C < .065 ? 'white' : c.L < .46 ? 'dark' : 'color';
+}
+function loads(items) { const by = {}; for (const i of items) if (i.status === 'wash') (by[loadOf(i)] = by[loadOf(i)] || []).push(i); return Object.keys(LOADS).filter(k => by[k]).map(k => ({ key: k, label: LOADS[k][0], tip: LOADS[k][1], items: by[k], litres: by[k].reduce((a, i) => a + TYPES[i.type].vol, 0) })); }
+/* pieces ranked by how close they are to the colours seen in a photo of a pile */
+function byColors(items, hexes) { const C = hexes.map(oklch); return items.map(i => ({ i, d: C.length ? Math.min(...C.map(c => dE(oklch(i.color), c)), ...(i.color2 ? C.map(c => dE(oklch(i.color2), c) + .06) : [])) : 1 })).sort((a, b) => a.d - b.d); }
 
 /* ---------- packing: fewest litres that still cover every plan ----------
    Each plan gets a shortlist of good looks; beam search picks one per plan so the
@@ -282,6 +299,6 @@ function readAsk(text, items = []) {
 }
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const E = { TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, threeLooks, pickPair, reasons, wear, launder, washOf, partners, twinOf, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
+const E = { TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, threeLooks, pickPair, reasons, wear, launder, soil, daily, loads, loadOf, byColors, washOf, partners, twinOf, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
 if (typeof module !== 'undefined' && module.exports) module.exports = E; root.Engine = E;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -1,12 +1,11 @@
 {
   "name": "loadout",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Digital closet that learns your style: outfit scoring, taste learning, packing and gap finding.",
+  "description": "Digital closet: studio shots from phone photos, outfit scoring, laundry tracking, taste learning, packing and gap finding.",
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "python3 -m http.server 8080",
-    "garments": "python3 tools/render_garments.py",
     "benchmark": "node tools/benchmark.js"
   },
   "repository": {

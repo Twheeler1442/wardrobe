@@ -23,12 +23,16 @@
 - **Two closets.** The sample is always there and never mixes with yours.
 - **Every Claude feature has a fallback**, so the public version works without an account.
 - **Photos and video come first.** Adding by hand is a small link at the bottom, for things you cannot shoot.
-- **Keep the original.** Cleanup can be wrong, so it never replaces the real photo and can be redone from it.
+- **Clean up the real photo, do not redraw it.** An image generator makes prettier pictures, but it invents stitching, logos and color, costs money per photo, and needs an upload. This keeps the person's own garment, works offline and is free. The original is always kept, so a shot can be redone.
+- **A small model, then plain image work.** Color clusters alone failed on wood floors, patterned blankets and dark rooms. U2-Net-p finds the garment in all of those; colors and edges then fix what it gets slightly wrong. It is 3 MB, against 44 MB for the full-size version, which was only a little better.
+- **Save first, ask later.** A found piece goes straight in the closet. Without a sure type it waits there, out of the outfits, until one tap names it. Nothing is lost by closing the page.
+- **Picking an outfit makes it dirty** by default, since that is what most people mean. Coats, shoes, belts and hats count wears instead. One switch changes it to each piece's own wash count.
+- **Laundry photos are matched by eye.** Claude gets the pile plus numbered contact sheets of the closet, not just names. Sure matches are applied at once and can be flipped; unsure ones wait for a tap.
 - **Frames, not video, go to Claude.** Faster, cheaper and more private.
 - **Look.** A flight jacket: sage shell, nickel zipper, orange lining. The zipper pull marks which of the three looks you are on.
 
 ## Next
 
-1. Flat-lay redraws of real photos through an image model, as a third picture beside the original and the cleaned copy.
+1. An optional image-model redraw beside the studio shot, for pieces that were shot badly.
 2. A morning view that reads the calendar and forecast on its own.
 3. Dresses, skirts and suits.

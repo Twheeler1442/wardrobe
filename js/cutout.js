@@ -17,13 +17,14 @@ function kmeans(px, idx, k) {
 const cost = (px, p, c) => { let m = -1e9; for (const a of c) { const e = a[3] - ((px[p] - a[0]) ** 2 + (px[p + 1] - a[1]) ** 2 + (px[p + 2] - a[2]) ** 2) * 1.5 / a[4]; if (e > m) m = e; } return m; };
 
 /* bias above 0 keeps more of the picture, below 0 removes more */
-function mask(img, w, h, bias = 0, holes = false, crowd = false) {
+function mask(img, w, h, bias = 0, holes = false, crowd = false, seen0 = null) {
   const n = w * h, px = lab(img, n), P = new Float32Array(n), prior = new Float32Array(n), ring = Math.max(3, Math.round(Math.min(w, h) * .04)), bg = [], fg = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, dx = (x / w - .5) * 2, dy = (y / h - .5) * 2, r = Math.hypot(dx, dy * .95), edge = x < ring || y < ring || x >= w - ring || y >= h - ring; prior[i] = (edge ? -3.2 : Math.max(-1.2, (.86 - r) * 1.5)) + bias; if (edge) bg.push(i); else if (r < .42) fg.push(i); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, dx = (x / w - .5) * 2, dy = (y / h - .5) * 2, r = Math.hypot(dx, dy * .95), edge = x < ring || y < ring || x >= w - ring || y >= h - ring; if (seen0) { const p = Math.min(.995, Math.max(.005, seen0[i])); prior[i] = Math.log(p / (1 - p)) * .95 + bias; if (p < .12) bg.push(i); else if (p > .85) fg.push(i); continue; } prior[i] = (edge ? -3.2 : Math.max(-1.2, (.86 - r) * 1.5)) + bias; if (edge) bg.push(i); else if (r < .42) fg.push(i); }
+  if (seen0 && (bg.length < 40 || fg.length < 40)) seen0 = null; const trust = seen0 ? .3 : .5;
   let B = bg, F = fg; const nb = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]; let beta = 0, m = 0; for (let i = w; i < n - 1; i += 3) { for (let k = 0; k < 3; k++) beta += (px[i * 3 + k] - px[(i - w) * 3 + k]) ** 2; m++; } beta = 1 / (2 * beta / m + 1e-5);
   const wt = new Float32Array(n * 8); for (let i = 0; i < n; i++) { const x = i % w; for (let k = 0; k < 8; k++) { const j = i + nb[k]; if (j < 0 || j >= n || Math.abs(j % w - x) > 1) continue; const p = i * 3, q = j * 3; wt[i * 8 + k] = Math.exp(-beta * .5 * ((px[p] - px[q]) ** 2 + (px[p + 1] - px[q + 1]) ** 2 + (px[p + 2] - px[q + 2]) ** 2)) * (k > 3 ? .7 : 1); } }
   for (let round = 0; round < 5; round++) {
-    const cb = kmeans(px, B, 6), cf = kmeans(px, F, 5), U = new Float32Array(n); for (let i = 0; i < n; i++) { U[i] = Math.max(-6, Math.min(6, (cost(px, i * 3, cf) - cost(px, i * 3, cb)) * .5)) + prior[i]; P[i] = 1 / (1 + Math.exp(-U[i])); }
+    const cb = kmeans(px, B, 6), cf = kmeans(px, F, 5), U = new Float32Array(n); for (let i = 0; i < n; i++) { U[i] = Math.max(-6, Math.min(6, (cost(px, i * 3, cf) - cost(px, i * 3, cb)) * trust)) + prior[i]; P[i] = 1 / (1 + Math.exp(-U[i])); }
     for (let it = 0; it < 16; it++) for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < 8; k++) { const v = wt[i * 8 + k]; if (v) s += v * (2 * P[i + nb[k]] - 1); } P[i] = 1 / (1 + Math.exp(-(U[i] + s * 1.35))); }
     B = []; F = []; for (let i = 0; i < n; i++) (P[i] > .5 ? F : B).push(i); if (F.length < 40 || B.length < 40) break;
   }
@@ -46,7 +47,7 @@ function mainColor(d, m, w, h) { const bins = new Map(); for (let y = 2; y < h -
 const hex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
 /* tilt in degrees that makes the outline most symmetrical, so clothes come out upright */
-function tilt(out, w, h) { let sx = 0, sy = 0, n = 0; for (let i = 0; i < out.length; i += 3) if (out[i]) { sx += i % w; sy += (i / w) | 0; n++; } if (n < 60) return 0; const cx = sx / n, cy = sy / n, at = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h && out[y * w + x]; }; let best = 0, bs = -1; for (let d = -14; d <= 14; d += 1) { const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180); let hit = 0, all = 0; for (let v = -h / 2; v < h / 2; v += 4) for (let u = 2; u < w / 2; u += 4) { const a = at(cx + u * c - v * s, cy + u * s + v * c), b = at(cx - u * c - v * s, cy - u * s + v * c); if (a || b) { all++; if (a && b) hit++; } } const q = hit / (all || 1) - Math.abs(d) * .0015; if (q > bs) { bs = q; best = d; } } return bs > .72 ? best : 0; }
+function tilt(out, w, h) { let sx = 0, sy = 0, n = 0; for (let i = 0; i < out.length; i += 3) if (out[i]) { sx += i % w; sy += (i / w) | 0; n++; } if (n < 60) return 0; const cx = sx / n, cy = sy / n, at = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h && out[y * w + x]; }; let best = 0, bs = -1, flat = 0; for (let d = -10; d <= 10; d += 1) { const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180); let hit = 0, all = 0; for (let v = -h / 2; v < h / 2; v += 4) for (let u = 2; u < w / 2; u += 4) { const a = at(cx + u * c - v * s, cy + u * s + v * c), b = at(cx - u * c - v * s, cy - u * s + v * c); if (a || b) { all++; if (a && b) hit++; } } const q = hit / (all || 1) - Math.abs(d) * .0015; if (!d) flat = q; if (q > bs) { bs = q; best = d; } } return bs > .74 && bs - flat > .022 ? best : 0; }
 
 /* With no box to go on, find the thing that does not look like the border of the photo. */
 function autoBox(src) {
@@ -90,5 +91,5 @@ function cut(src, box, opt = {}) {
   return { canvas: trim(fin), original: shown, color: want ? opt.color : hex(raw.map((v, i) => v * gain[i])), ok: true, check, deg };
 }
 function trim(c) { const g = ctx(c), d = g.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, x1 = 0, y0 = c.height, y1 = 0; for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } if (x1 <= x0) return c; const p = 12, o = make(Math.min(c.width, x1 + p) - Math.max(0, x0 - p), Math.min(c.height, y1 + p) - Math.max(0, y0 - p)); o.getContext('2d').drawImage(c, -Math.max(0, x0 - p), -Math.max(0, y0 - p)); return o; }
-root.Cutout = { cut, mask, inspect };
+root.Cutout = { cut, mask, inspect, mainColor, tilt, trim, hex, rgb };
 })(typeof self !== 'undefined' ? self : globalThis);
