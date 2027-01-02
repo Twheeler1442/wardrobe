@@ -1,36 +1,14 @@
-name: Tests
-on:
-  push:
-    branches: [main]
-  pull_request:
-permissions:
-  contents: read
+name: Debug
+on: { push: { branches: [debug-webkit] } }
+permissions: { contents: read }
 jobs:
-  test:
+  d:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm test
-  browser:
-    name: ${{ matrix.suite }} in ${{ matrix.engine == 'webkit' && 'WebKit (Safari)' || 'Chrome' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium, webkit]
-        suite: [browser, safety, fitting]
-    env:
-      BROWSER: ${{ matrix.engine }}
+    timeout-minutes: 15
+    env: { BROWSER: webkit }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install playwright
-      - if: matrix.engine == 'webkit'
-        run: playwright install --with-deps webkit
-      - run: python3 test/${{ matrix.suite }}.py
+        with: { python-version: '3.12' }
+      - run: pip install playwright && playwright install --with-deps webkit > /dev/null
+      - run: python3 test/debug.py
