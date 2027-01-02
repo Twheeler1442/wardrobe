@@ -220,7 +220,8 @@ const canTuck = look => !!(look.top && look.bottom && (!look.mid || opens(look.m
 
 /* ---------- one picture of a dressed figure ---------- */
 const TALL = 200, TALL_ME = 205;
-/* me: { head } puts your head on the mannequin. { photo, points } draws over the photo itself. */
+/* me: { head } puts your head on the mannequin. { photo, points } draws over the photo itself, and { photo, plain }
+   shows a picture as it is. */
 async function draw(canvas, look, { tuck, coatOff, closed, midClosed, me } = {}) {
   const box = canvas.getBoundingClientRect(), dpr = Math.min(2, root.devicePixelRatio || 1);
   if (!box.width || !box.height) return false;
@@ -230,7 +231,7 @@ async function draw(canvas, look, { tuck, coatOff, closed, midClosed, me } = {})
     g.translate((c.width - me.photo.width * k) / 2, (c.height - me.photo.height * k) / 2);
     g.scale(k, k);
     g.drawImage(me.photo, 0, 0);
-    await dress(g, me.points, { ...look, hat: null }, { tuck, coatOff, closed, midClosed });
+    if (!me.plain) await dress(g, me.points, { ...look, hat: null }, { tuck, coatOff, closed, midClosed });
   } else {
     const head = me && me.head, s = c.height / (head ? TALL_ME : TALL), x = c.width / 2, y = (head ? 20 : 14) * s;
     mannequin(g, s, x, y, { head, look: coatOff ? { ...look, outer: null } : look });

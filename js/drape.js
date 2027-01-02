@@ -188,8 +188,14 @@ function sideOf(img, O, G, s) {
   while (first > 0 && first < n - 5 && edge.slice(first, first + 5).some(e => e < 0)) { edge[first] = -1; first = edge.findIndex(e => e > 0); }
   const firm = first > 0 && edge.slice(first).filter(e => e > 0).length > 6, wide = firm ? edge[Math.min(n, first + 2)] * (hidden && !long && G.kind !== 'none' ? .8 : 1) : Math.min(usual, body), pit = Math.round(clamp(firm ? Math.min(first * V, deep) : deep, 15, length * .46) / V);
   const own = edge.map((e, i) => i >= pit && e > 0 ? 1 : 0), split = Float32Array.from(edge);
+  /* the very last rows are only the curve of the hem. On their own they say nothing. */
+  for (let i = Math.round(n * .95); i <= n; i++) if (own[i] && !own.slice(Math.round(n * .85), Math.round(n * .95)).some(Boolean)) { own[i] = 0; edge[i] = split[i] = -1; }
   /* the side of the body: straight between the rows that are sure */
-  for (let i = pit, was = -1; i <= n; i++) if (own[i]) { const a = was < 0 ? wide : edge[was], from = was < 0 ? pit : was; for (let j = from; j < i; j++) if (!own[j]) edge[j] = mix(a, edge[i], (j - from) / (i - from)); was = i; } else if (was < 0 || !own.slice(i).some(Boolean)) edge[i] = was < 0 ? wide : edge[was];
+  for (let i = pit, was = -1; i <= n; i++) if (own[i]) { const a = was < 0 ? wide : edge[was], from = was < 0 ? pit : was; for (let j = from; j < i; j++) if (!own[j]) edge[j] = mix(a, edge[i], (j - from) / (i - from)); was = i; }
+  /* past the last sure row, a sleeve is touching the hem. The side carries on the way it was going. */
+  const last = own.lastIndexOf(1);
+  if (last < 0) edge.fill(wide, pit);
+  else { const back = Math.max(first, last - 14), lean = last - back > 5 ? clamp((edge[last] - edge[back]) / (last - back), -.05, .2) : 0; for (let i = last + 1; i <= n; i++) { edge[i] = Math.min(edge[last] + lean * (i - last), run[i] || 99); if (i > last + 6 && run[i] && Math.abs(run[i] - edge[i]) < .8) own[i] = 1; } }
   /* where there is no gap to see, follow the darkest or sharpest line near where the side should be */
   for (let top = pit; top <= n && long; top++) {
     if (own[top]) continue;
@@ -258,7 +264,7 @@ function read(img, type) {
   }
   /* a sleeve folded away behind the back: borrow the other one, mirrored */
   const size = G.sleeves.map(S => S ? S.length : 0), much = Math.max(...size);
-  for (const i of [0, 1]) if (G.kind !== 'none' && much > 12 && size[i] < much * .8) { G.borrow = i; G.sleeves[i] = null; const own = sides[i].edge, other = sides[1 - i]; sides[i] = { ...sides[i], seam: other.seam, half: other.half, pit: other.pit, shoulder: Math.min(sides[i].shoulder, other.shoulder + 2), edge: v => Math.min(own(v), other.edge(v)), mine: () => 0, line(v) { return this.edge(v); } }; }
+  for (const i of [0, 1]) if (G.borrow === undefined && G.sleeves[1 - i] && much > 12 && (size[i] < much * .8 || sides[i].hidden && !sides[1 - i].hidden)) { G.borrow = i; G.sleeves[i] = null; const own = sides[i].edge, other = sides[1 - i]; sides[i] = { ...sides[i], seam: other.seam, half: other.half, pit: other.pit, shoulder: Math.min(sides[i].shoulder, other.shoulder + 2), edge: v => sides[i].hidden ? other.edge(v) : Math.min(own(v), other.edge(v)), mine: () => 0, line(v) { return this.edge(v); } }; }
   G.front = slotOf(type) === 'outer' || type === 'blazer' || type === 'cardigan' ? frontOf(img, G) : { left: () => 0, right: () => 0, gap: 0 };
   return G;
 }
@@ -270,25 +276,23 @@ const RATIO = { chest: .49, waist: .43, hip: .47 };
 function standing(half = 18, hips = 55.5) {
   const arm = s => ({ shoulder: [s * half, 0], elbow: [s * (half + 6), 29], wrist: [s * (half + 8.2), 54] });
   const leg = s => ({ hip: [s * half * .53, hips], knee: [s * half * .52, hips + 42], ankle: [s * half * .51, hips + 80] });
-  return { half, hips, chest: half * 2 * RATIO.chest, waist: half * 2 * RATIO.waist, hip: half * 2 * RATIO.hip, tilt: 0, sway: 0, hipTilt: 0, arms: [arm(-1), arm(1)], legs: [leg(-1), leg(1)] };
+  return { half, hips, out: [half + 4.2, half + 4.2], rim: [[-6.2, -2.5], [-6.2, -2.5]], armScale: [1, 1], legScale: [1, 1], chest: half * 2 * RATIO.chest, waist: half * 2 * RATIO.waist, hip: half * 2 * RATIO.hip, tilt: 0, sway: 0, hipTilt: 0, arms: [arm(-1), arm(1)], legs: [leg(-1), leg(1)] };
 }
 /* half the width of the body at this height, without the arms */
 function girth(P, y) {
-  const H = P.hips, pts = [[-3, P.half + 2.6], [H * .3, P.chest], [H * .68, P.waist], [H * 1.02, P.hip], [H * 1.5, P.hip * .98]];
+  const H = P.hips, pts = [[-3, (P.out[0] + P.out[1]) / 2 - 1.6], [H * .3, P.chest], [H * .68, P.waist], [H * 1.02, P.hip], [H * 1.5, P.hip * .98]];
   if (y <= pts[0][0]) return pts[0][1];
   for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) return mix(pts[i - 1][1], pts[i][1], ramp(pts[i - 1][0], pts[i][0], y));
   return pts[4][1];
 }
 
-/* Cloth wider than the body goes round it. Seen from the front its middle keeps its size, and only the sides turn
-   away. That is what keeps pockets and buttons in shape. Returns x on the picture for a distance along the cloth. */
+/* Cloth wider than the body goes round it. A chest is flat in front and turns away at the sides, so the middle of
+   the cloth keeps its true size and nearly all of the turning happens near the edge. That is what keeps pockets and
+   buttons in shape. x gives the place in the picture for a distance along the cloth, turn how far it faces away. */
 function curve(cloth, seen) {
   if (cloth <= seen) { const k = seen / cloth; return { x: u => u * k, turn: u => clamp(u / cloth, -1, 1) * .9 }; }
-  const want = Math.max(.64, seen / cloth);
-  let lo = .01, hi = 1.62;
-  for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; Math.sin(m) / m > want ? lo = m : hi = m; }
-  const r = cloth / lo;
-  return { x: u => { const a = u / r; return Math.abs(a) < 1.571 ? r * Math.sin(a) * (seen / (r * Math.sin(Math.min(lo, 1.571)))) : Math.sign(a) * seen; }, turn: u => Math.sin(clamp(u / r, -1.571, 1.571)) };
+  const r = Math.max(.6, seen / cloth), p = r < .8 ? r / (1 - r) : 4, deep = r < .8 ? 1 : (1 - r) * (p + 1), fit = seen / (cloth * (1 - deep / (p + 1)));
+  return { x: u => { const t = Math.min(1, Math.abs(u) / cloth); return Math.sign(u) * cloth * (t - deep * t ** (p + 1) / (p + 1)) * fit; }, turn: u => { const t = Math.min(1, Math.abs(u) / cloth), d = 1 - deep * t ** p; return Math.sign(u) * Math.sqrt(1 - d * d); } };
 }
 
 /* the line of an arm, softened at the elbow, by distance from the shoulder */
@@ -366,26 +370,27 @@ function girdle(G, P, within) {
 const bow = (P, y, turn) => 1.7 * ramp(8, P.hips, y) * (1 - turn * turn);
 /* opt.cut: how far down the body the cloth is drawn, for a shirt tucked in */
 function upper(G, P, opt = {}) {
-  const ease = EASE[slotOf(G.type)], stand = STAND[G.type] || 0, top = -6.1 - stand, sheets = [], feather = .35, seen = girdle(G, P, opt.within);
+  const ease = EASE[slotOf(G.type)], stand = STAND[G.type] || 0, top = P.rim[0][0] + .1 - stand, sheets = [], feather = .35, seen = girdle(G, P, opt.within);
   /* the cloth is flat on a table, the shoulders it goes over are not: bring its shoulder line to theirs */
-  const lift = (d, a) => ramp(5, 10, a) * (mix(-6.2, -2.5, clamp((a - 6) / (d.seam - 6), 0, 1)) - ease * .6 - top - d.rim(a));
-  const wide = { shoulder: P.half + 2.2 + ease * .6 };
+  /* from the neck down to the end of the shoulder, then over the edge of it */
+  const ridge = (i, f) => f < .8 ? mix(...P.rim[i], clamp((f - .26) / .54, 0, 1)) : P.rim[i][1] + 2.1 * ((f - .8) / .2) ** 2;
+  const lift = (d, a, i) => ramp(5, 10, a) * (ridge(i, a / d.seam) - ease * .6 - top - d.rim(a));
   const body = (u, v, shift = 0, flat = false, d = G.sides[u < 0 ? 0 : 1]) => {
     const s = u < 0 ? -1 : 1, edge = G.edge(s, v), a = Math.abs(u), y0 = top + v;
-    const y = y0 + lift(d, Math.min(a, edge)) * (1 - ramp(d.shoulder, d.pit, v));
-    const reach = v < d.pit ? mix(wide.shoulder, seen(top + d.pit), ramp(d.shoulder, d.pit, v)) : seen(y), C = curve(edge, reach);
+    const y = y0 + lift(d, Math.min(a, edge), s < 0 ? 0 : 1) * (1 - ramp(d.shoulder, d.pit, v));
+    const reach = v < d.pit ? mix(P.out[s < 0 ? 0 : 1] - 2.4 + ease * .5, seen(top + d.pit), ramp(d.shoulder, d.pit, v)) : seen(y), C = curve(edge, reach);
     /* opening or closing slides the front round the body. Closing pulls it in, and only the side gives. */
     const inner = Math.min(a, edge), side = 1 - ramp(.5, 1, inner / edge), q = s * inner + shift * (shift * s < 0 ? side : mix(side, 1, ramp(d.shoulder + 3, d.pit + 4, v))), x = C.x(q) + s * Math.min(a - inner, flat ? .3 : 99) * .8;
-    return { x: x + P.sway * ramp(0, P.hips, y), y: y + x * mix(P.tilt, P.hipTilt || 0, ramp(4, P.hips, y)) + bow(P, y, C.turn(q)), turn: C.turn(q) };
+    return { x: x + P.sway * ramp(0, P.hips, y), y: y + x * mix(P.tilt, P.hipTilt || 0, ramp(4, P.hips, y)) + bow(P, y, C.turn(q)), turn: C.turn(q) * (G.kind === 'none' ? 1 : mix(.35, 1, ramp(d.pit * .5, d.pit + 10, v))) };
   };
   /* the sleeve, along its own arm, joined to the body of the garment at the armhole */
   const sleeve = i => {
     const from = G.borrow === i ? 1 - i : i, S = G.sleeves[from], arm = P.arms && P.arms[i];
     if (!S || !arm) return null;
-    const s0 = i ? 1 : -1, flip = from === i ? 1 : -1, f0 = s0 * flip, d = G.sides[from], onBody = (u, v) => body(u * flip, v, 0, false, d), root = onBody(S.line[0][0], S.line[0][1]), A = armLine({ shoulder: [s0 * Math.max(s0 * mix(root.x, arm.shoulder[0], .35), s0 * arm.shoulder[0] + .5 * P.half / 18), root.y], elbow: arm.elbow, wrist: arm.wrist }), flat = S.length;
+    const s0 = i ? 1 : -1, flip = from === i ? 1 : -1, f0 = s0 * flip, d = G.sides[from], onBody = (u, v) => body(u * flip, v, 0, false, d), root = onBody(S.line[0][0], S.line[0][1]), thick = P.armScale[i], A = armLine({ shoulder: [s0 * Math.max(s0 * mix(root.x, arm.shoulder[0], .35), P.out[i] - 5.3 * thick + .6), root.y], elbow: arm.elbow, wrist: arm.wrist }), flat = S.length;
     /* a long sleeve ends at the wrist, whatever the picture says. A short one keeps its own length. */
-    const want = G.kind === 'long' ? clamp(A.length + 3, flat * .7, flat * 1.6) : Math.min(flat, A.length * .5), stretch = want / flat, m = P.half / 18;
-    const armHalf = t => mix(mix(6, 4.9, ramp(0, A.elbow, t)), 3.4, ramp(A.elbow, A.length, t)) * m;
+    const want = G.kind === 'long' ? clamp(A.length + 1.8, flat * .7, flat * 1.6) : Math.min(flat, A.length * .5), stretch = want / flat, m = thick * P.half / 18;
+    const armHalf = t => ARM(t, A) * m;
     const ax = f0 * d.seam, ay = d.shoulder, bx = f0 * d.half, by = d.pit, L2 = (bx - ax) ** 2 + (by - ay) ** 2;
         const place = (u, v) => {
       const [s, t] = along(S, u, v), q = s * stretch, a = A.at(q), half = halfAt(S, s, t), room = clamp(half * .72, armHalf(q) + ease * .7, armHalf(q) + 2.2 + ease), C = curve(half, Math.min(t > 0 ? mix(5 * m + ease * .5, room, ramp(1, 20, q)) : room, half * 1.7));
@@ -400,7 +405,10 @@ function upper(G, P, opt = {}) {
     const [w, deep] = hole, lip = stand > 0 ? Math.max(0, stand - .5) : 0, dy = (v - lip * .2) / (deep + lip * .5), r = Math.hypot(u / w, Math.max(0, dy));
     return ramp(.95, 1.03, r);
   };
+  const cut = opt.hole === 'photo' ? () => 1 : under;
   const below = opt.cut === undefined ? 1e9 : opt.cut - top;
+  /* on a photo the real neck goes in this hole, in front of the back of the collar */
+  if (opt.hole === 'photo' && hole && !opt.open) { const H = hole, lip = stand > 0 ? Math.max(0, stand - .5) : 0; sheets.neck = { M: grid([-H[0] - 2, -2, H[0] + 2, H[1] + lip + 3], 1.2, (u, v) => body(u, v, 0, true)), part: (u, v) => 1 - under(u, v), name: 'neck' }; }
   const inBody = (u, v) => { const s = u < 0 ? -1 : 1, e = Math.max(G.sides[s < 0 ? 0 : 1].line(v), G.edge(s, v)) + .3; return v > below || opt.under && v < G.sides[0].pit && Math.abs(u) > 8.5 + v * .45 ? 0 : G.kind === 'none' ? 1 : 1 - ramp(e, e + feather * 3, Math.abs(u)); };
   const box = [-G.half - 6, -1.5, G.half + 6, G.length + 2];
   if (G.kind === 'none') { box[0] -= 6; box[2] += 6; }
@@ -412,14 +420,14 @@ function upper(G, P, opt = {}) {
     }
   } else if (G.front.gap > 2) {
     /* photographed open, worn closed: the two edges meet and the strip of lining goes */
-    for (const s of [1, -1]) { const line = s < 0 ? G.front.left : G.front.right; sheets.push({ M: grid(box, 2.2, (u, v) => body(u, v, -line(v) + (s < 0 ? .5 : -.5), true)), part: (u, v) => inBody(u, v) * under(u - line(v), v) * ramp(-feather, feather, s * (u - line(v))), name: 'body' }); }
-  } else sheets.push({ M: grid(box, 2.2, (u, v) => body(u, v, 0, true)), part: (u, v) => inBody(u, v) * under(u, v), name: 'body' });
+    for (const s of [1, -1]) { const line = s < 0 ? G.front.left : G.front.right; sheets.push({ M: grid(box, 2.2, (u, v) => body(u, v, -line(v) + (s < 0 ? .5 : -.5), true)), part: (u, v) => inBody(u, v) * cut(u - line(v), v) * ramp(-feather, feather, s * (u - line(v))), name: 'body' }); }
+  } else sheets.push({ M: grid(box, 2.2, (u, v) => body(u, v, 0, true)), part: (u, v) => inBody(u, v) * cut(u, v), name: 'body' });
   if (!opt.under) for (const i of [0, 1]) {
     const S = sleeve(i);
     if (!S) continue;
     const s = S.side ? 1 : -1;
     const xs = S.S.line.map(p => p[0]), ys = S.S.line.map(p => p[1]), m = Math.max(...S.S.in, ...S.S.out) + 5;
-    sheets.push({ M: grid([Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m], 1.9, S.place), part: (u, v) => { const over = s * u - G.sides[S.side].line(v) + (G.sides[S.side].mine(v) ? -.3 : .3); if (s * u <= 0 || over <= 0) return 0; const [q, t] = along(S.S, u, v); return ramp(0, feather, over) * (1 - ramp(1.2, 1.5, Math.abs(t) / halfAt(S.S, q, t))); }, name: 'sleeve' });
+    sheets.push({ M: grid([Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m], 1.9, S.place), part: (u, v) => { const Q = G.sides[S.side], over = s * u - Q.line(v) + (Q.mine(v) ? -.3 : v < Q.pit ? 1.3 : .3); if (s * u <= 0 || over <= 0) return 0; const [q, t] = along(S.S, u, v); return ramp(0, feather, over) * (1 - ramp(1.2, 1.5, Math.abs(t) / halfAt(S.S, q, t))); }, name: 'sleeve' });
   }
   return sheets;
 }
@@ -466,12 +474,12 @@ function readLower(img, type) {
 }
 /* waist: how far above the hips the waistband sits */
 function lower(G, P, { waist = 13 } = {}) {
-  const H = P.hips, top = H - waist, sheets = [], long = !G.short, m = P.half / 18;
+  const H = P.hips, top = H - waist, sheets = [], long = !G.short;
   for (const s of [-1, 1]) {
-    const L = P.legs[s < 0 ? 0 : 1], A = armLine({ shoulder: L.hip, elbow: L.knee, wrist: L.ankle }), down = top + G.rise, crotch = down - H;
+    const L = P.legs[s < 0 ? 0 : 1], m = P.legScale[s < 0 ? 0 : 1], A = armLine({ shoulder: L.hip, elbow: L.knee, wrist: L.ankle }), down = top + G.rise, crotch = down - H;
     /* long legs end at the shoe; shorts keep their own length */
     const reach = A.length + 4 - crotch, stretch = long ? reach / (G.length - G.rise) : 1;
-    const legHalf = q => q < A.elbow ? mix(8.8, 6, ramp(0, A.elbow, q)) * m : mix(6, 4.4, ramp(A.elbow, A.length, q)) * m;
+    const legHalf = q => LEG(Math.max(0, q), A) * m;
     const place = (u, v) => {
       const [mid, half] = G.leg(s, v), y = top + v, q = crotch + Math.max(-8, v - G.rise) * stretch, edge = Math.abs(mid) + half;
       const seen = Math.max(girth(P, y), v > 8 ? P.hip * ramp(0, 12, v) : 0) + .9, C = curve(edge, seen), w = ramp(G.rise - 2, G.rise + 20, v);
@@ -490,19 +498,50 @@ function lower(G, P, { waist = 13 } = {}) {
 /* ---------- from a photo, or the mannequin, to a pose ----------
    P is in pixels: shoulders, hips and ankles are always there, each [viewer's left, viewer's right]. Arms and knees
    are there when they could be seen. Older saved photos have none, and get arms that hang straight down.
-   wide, if it is known, is how far the body really reaches either side at the chest, waist and hips. */
+   size, if it is known, comes from sizeUp() below. */
 const between = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function pose(P) {
   const S = between(...P.shoulders), H = between(...P.hips), A = between(...P.ankles), cm = (gap(S, H) + gap(H, A)) / 135.5;
   const at = p => [(p.x - S.x) / cm, (p.y - S.y) / cm], half = clamp(gap(...P.shoulders) / 2 / cm, 13.5, 23), hips = (H.y - S.y) / cm, D = standing(half, hips);
   const lean = ([a, b], most) => clamp((b.y - a.y) / (b.x - a.x || 1), -most, most), spread = clamp(gap(...P.hips) / cm / (half * 1.056), .84, 1.18);
   D.tilt = lean(P.shoulders, .3); D.hipTilt = lean(P.hips, .2); D.sway = (H.x - S.x) / cm; D.waist *= spread; D.hip *= spread;
-  if (P.wide) for (const k of ['chest', 'waist', 'hip']) if (P.wide[k]) D[k] = clamp(P.wide[k] / cm, D[k] * .9, D[k] * 1.5);
+  /* the real size of this body, when it has been measured. Everything else is a guess from the shoulders. */
+  const size = P.size || {};
+  for (const k of ['chest', 'waist', 'hip']) if (size[k]) D[k] = clamp(size[k] / cm, D[k] * .9, D[k] * 1.55);
+  D.out = [0, 1].map(i => size.out && size.out[i] ? clamp(size.out[i] / cm, half + 2, half + 9.5) : half + 4.2);
+  const neck = size.rim ? clamp((size.rim[0][0] + size.rim[1][0]) / 2 / cm, -11, -5) : -6.2;
+  D.rim = [0, 1].map(i => [neck, size.rim ? clamp(size.rim[i][1] / cm, Math.max(-8.5, neck + 1.4), 0) : -2.5]);
+  D.armScale = [0, 1].map(i => size.arm ? clamp(size.arm[i] || 1, .8, 1.6) : 1);
+  D.legScale = [0, 1].map(i => size.leg ? clamp(size.leg[i] || 1, .85, 1.7) : 1);
   const rest = D.arms.map((a, i) => { const from = at(P.shoulders[i]); return { shoulder: from, elbow: [from[0] + a.elbow[0] - a.shoulder[0], from[1] + a.elbow[1]], wrist: [from[0] + a.wrist[0] - a.shoulder[0], from[1] + a.wrist[1]] }; });
   D.arms = rest.map((r, i) => P.arms && P.arms[i] && P.arms[i].elbow && P.arms[i].wrist ? { shoulder: r.shoulder, elbow: at(P.arms[i].elbow), wrist: at(P.arms[i].wrist) } : r);
   D.legs = P.hips.map((h, i) => { const hip = at(h), ankle = at(P.ankles[i]); return { hip, knee: P.knees && P.knees[i] ? at(P.knees[i]) : [mix(hip[0], ankle[0], .52), mix(hip[1], ankle[1], .525)], ankle }; });
   D.cm = cm; D.to = (x, y) => [S.x + x * cm, S.y + y * cm]; D.from = at;
   return D;
+}
+
+/* How big this body really is, clothes and all, from its outline. on(x, y) says whether a pixel is the person.
+   Widths are in pixels; arms and legs are a share of the usual thickness. */
+const ARM = (q, A) => mix(mix(6, 4.9, ramp(0, A.elbow, q)), 3.4, ramp(A.elbow, A.length, q)), LEG = (q, A) => q < A.elbow ? mix(8.8, 6, ramp(0, A.elbow, q)) : mix(6, 4.4, ramp(A.elbow, A.length, q));
+function sizeUp(points, on) {
+  const P = pose({ ...points, size: null }), { cm, half, hips } = P, mid = a => { a.sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; }, yes = (x, y) => { const p = P.to(x, y); return on(p[0], p[1]); };
+  const walk = (x, y, dx, dy, most, stop) => { let d = 0; while (d < most && yes(x + dx * d, y + dy * d) && !(stop && stop(x + dx * d, y + dy * d))) d += .4; return d; };
+  const arms = P.arms.map(a => [a, armLine(a)]), nearArm = (i, x, y) => { const a = arms[i][0], far = ([ax, ay], [bx, by]) => { const ux = bx - ax, uy = by - ay, t = clamp(((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy || 1), 0, 1); return Math.hypot(x - ax - ux * t, y - ay - uy * t); }; return Math.min(far(a.shoulder, a.elbow), far(a.elbow, a.wrist)) < 4.4; }, out = {};
+  for (const [k, at] of [['chest', hips * .3], ['waist', hips * .68], ['hip', hips * 1.02]]) {
+    const w = [];
+    for (let d = -3; d <= 3; d++) for (const s of [-1, 1]) { const y = at + d, c = P.sway * clamp(y / hips, 0, 1), u = walk(c, y, s, 0, 36, x => s * (x - c) > 6 && nearArm(s < 0 ? 0 : 1, x, y)); if (u > 5) w.push(u); }
+    out[k] = mid(w) * cm;
+  }
+  out.out = [-1, 1].map(s => { const w = []; for (let y = 2.5; y <= 7; y += .9) { const a = half * .8, u = walk(s * a, y, s, 0, 20); if (u > 1) w.push(a + u); } return mid(w) * cm; });
+  /* the top of the shoulder by the neck, and at its end. Hair over the shoulder hides it, and then the usual is used. */
+  out.rim = [-1, 1].map(s => [.42, .96].map((f, n) => {
+    const w = [];
+    for (let d = -.06; d <= .061; d += .03) { const x = s * half * (f + d), y0 = 3 + P.tilt * x, y = 3 - walk(x, y0, 0, -1, 18); if (y > (n ? -10 : -14) && y < 2) w.push(y); }
+    return (w.length ? mid(w) : n ? -2.5 : -6.2) * cm;
+  }));
+  out.arm = arms.map(([, A], i) => { const s = i ? 1 : -1, w = []; for (const f of [.2, .3, .4, .55, .7]) { const q = A.length * f, p = A.at(q); w.push(walk(p.x, p.y, p.dy * s, -p.dx * s, 12) / ARM(q, A)); } return mid(w); });
+  out.leg = P.legs.map((l, i) => { const A = armLine({ shoulder: l.hip, elbow: l.knee, wrist: l.ankle }), s = i ? 1 : -1, w = []; for (const f of [.3, .42, .55, .7, .82]) { const q = A.length * f, p = A.at(q); w.push(walk(p.x, p.y, p.dy * s, -p.dx * s, 18) / LEG(q, A)); } return mid(w); });
+  return out;
 }
 
 /* ---------- a belt ---------- */
@@ -524,11 +563,12 @@ function belt(color, P, waist = 13) {
 function plan(worn, P, { tuck, open, midOpen, neck = true } = {}) {
   const { top, mid, outer, bottom } = worn, steps = [], over = k => k === 'top' ? mid || outer : k === 'mid' ? outer : null, hides = k => { for (let n = over(k); n; n = n === mid ? outer : null) if (n.G.kind !== 'none') return true; return false; };
   const inside = k => { const o = over(k); return o && girdle(o.G, P, inside(o === mid ? 'mid' : 'outer')); };
-  const put = (slot, sheets) => sheets.length && steps.push({ slot, img: worn[slot].img, G: worn[slot].G, sheets });
+  const put = (slot, sheets) => sheets.length && steps.push({ slot, img: worn[slot].img, G: worn[slot].G, sheets, neck: sheets.neck });
   const sheetsOf = (k, more) => upper(worn[k].G, P, { within: inside(k) || undefined, under: hides(k), hole: neck, ...more });
   if (top && tuck && bottom) {
-    const all = sheetsOf('top', { cut: P.hips - 13 + 3 });
-    put('top', all.filter(s => s.name !== 'sleeve'));
+    const all = sheetsOf('top', { cut: P.hips - 13 + 3 }), chest = all.filter(s => s.name !== 'sleeve');
+    chest.neck = all.neck;
+    put('top', chest);
     put('bottom', lower(bottom.G, P));
     if (worn.belt) steps.push({ slot: 'belt', ...belt(worn.belt, P) });
     put('top', all.filter(s => s.name === 'sleeve'));
@@ -570,7 +610,7 @@ function layer(step, to, w, h, light) {
   return tidy(out);
 }
 
-const Drape = { LENGTH, read, readLower, outline, upper, lower, girdle, pose, plan, belt, layer, boxOf, standing, girth, curve, armLine, along, grid, paint, sleevesOf, slotOf, clamp, mix, ramp, quantile };
+const Drape = { LENGTH, read, readLower, outline, upper, lower, girdle, pose, sizeUp, ARM, LEG, plan, belt, layer, boxOf, standing, girth, curve, armLine, along, grid, paint, sleevesOf, slotOf, clamp, mix, ramp, quantile };
 if (typeof module !== 'undefined' && module.exports) module.exports = Drape;
 root.Drape = Drape;
 })(typeof self !== 'undefined' ? self : globalThis);

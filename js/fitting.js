@@ -18,7 +18,9 @@ const namesIn = L => ORDER.map(k => L[k]).filter(Boolean).map(i => i.name);
 /* ---------- you, once you have added a photo ---------- */
 const Me = { on: false, how: 'head', ready: null };
 const memo = { get() { try { return JSON.parse(localStorage.getItem('loadout.who')) || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem('loadout.who', JSON.stringify(v)); } catch (e) { } } };
-function build(photo, body) { Me.ready = { photo, points: body.points, head: Body.head(photo, body) }; }
+/* how light the photo is, 0 to 255 */
+function lightIn(photo) { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(photo, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; return t / 576; }
+function build(photo, body, stamp) { Me.ready = { photo, body, stamp: String(stamp), points: { ...body.points, size: Body.size(body) }, head: Body.head(photo, body), tips: body.points.arms ? Body.tips(body, lightIn(photo)) : [] }; }
 /* the saved photo, if there is one. Needed before the first figure is drawn. */
 let opened;
 const openMe = () => opened = opened || (async () => {
@@ -27,7 +29,8 @@ const openMe = () => opened = opened || (async () => {
   try {
     const rec = await Store.me.load();
     if (!rec) return;
-    build(await Pictures.draw(rec.photo), rec.body);
+    build(await Pictures.draw(rec.photo), rec.body, rec.at || rec.photo.size);
+    await Preview.open();
     Me.on = !!was.me;
   } catch (e) { Me.ready = null; }
 })();
@@ -62,6 +65,29 @@ function rows(A, L) {
   }).join('');
 }
 
+/* ---------- your photo, the instant view, and the realistic preview ---------- */
+const photoMode = () => Me.on && Me.ready && Me.how === 'photo';
+const keyOf = (A, L) => photoMode() ? Preview.keyOf(L, A.fit, Me.ready.stamp) : '';
+/* the preview only shows for the outfit it was made for. Change anything, and it is the instant view again. */
+const viewOf = (A, key) => A.fit.view === 'ai' && !Preview.has(key) ? 'instant' : A.fit.view || 'instant';
+const again = what => `<label class="link filebtn">${what}<input type="file" id="mephoto" accept="image/*"></label>`;
+function previewBox(A, L) {
+  if (!photoMode()) return '';
+  const key = keyOf(A, L), v = viewOf(A, key), job = Preview.state(key), made = Preview.about(key), off = Preview.off(), said = A.fit.said && A.fit.said.key === key ? A.fit.said : null;
+  const tab = (k, l, on = true) => `<button class="chip" data-do="pvview" data-v="${k}" aria-pressed="${v === k}"${on ? '' : ' disabled'}>${l}</button>`;
+  let body;
+  if (job) body = `<div class="pvwork"><p class="busy" role="status">${esc(job.what)}</p><progress max="1" value="${job.share.toFixed(2)}" aria-label="Making the realistic preview"></progress><button class="btn line" data-do="pvcancel">Cancel</button></div>`;
+  else if (made && v === 'ai') body = `<p class="small">AI preview, made on this phone from your photo and your clothes' pictures. It cannot tell you how they fit.</p>${made.notes.map(n => `<p class="small soft">${esc(n)}</p>`).join('')}<div class="row small"><button class="link" data-do="pvgo" data-v="again">Make it again</button><button class="link" data-do="pvremove">Delete this preview</button></div>`;
+  else if (said && said.tips) body = `<div class="note-box"><b>This photo will not work well for a realistic preview</b><ul>${said.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="row small">${again('Use another photo')}<button class="link" data-do="pvgo" data-v="anyway">Try it anyway</button></div></div>`;
+  else if (said) body = `<div class="note-box"><b>${esc(said.head)}</b><p>${esc(said.text)}</p><button class="btn line" data-do="pvgo" data-v="again">Try again</button></div>`;
+  else if (off) body = `<p class="small">${esc(off)} The instant view still works. <button class="link" data-do="pvretry">Switch them back on</button></p>`;
+  else if (made) body = '';
+  else body = `<button class="btn" data-do="pvgo">Render realistic preview</button><p class="small soft">A few seconds, and nothing leaves this device. Shoes and hats stay as they are in your photo.</p>`;
+  return `<div class="pv"><div class="seg" role="group" aria-label="What to look at">${tab('original', 'Original')}${tab('instant', 'Instant')}${tab('ai', 'AI preview', !!made)}</div>${body}</div>`;
+}
+const label = (A, L) => { const v = photoMode() ? viewOf(A, keyOf(A, L)) : ''; return v === 'original' ? 'The photo of you, unchanged' : `${v === 'ai' ? 'AI preview of you' : v ? 'You' : 'A figure'} wearing ${namesIn(L).join(', ')}`; };
+const roomOpt = A => ({ room: true, tuck: A.fit.tuck, coatOff: A.fit.coatOff, closed: A.fit.closed, midClosed: A.fit.midClosed });
+
 const PRIVATE = 'It stays on this device. It is not uploaded, and it is left out of backups.';
 function mePanel() {
   const add = (label, cls) => `<label class="btn ${cls} filebtn">${icon('up')}${label}<input type="file" id="mephoto" accept="image/*"></label>`;
@@ -71,7 +97,12 @@ function mePanel() {
   }
   return `<div class="mebox"><div class="seg" role="group" aria-label="How to show you">${[['head', 'My head on the figure'], ['photo', 'My whole photo']].map(([k, l]) => `<button class="chip" data-do="mehow" data-v="${k}" aria-pressed="${Me.how === k}">${l}</button>`).join('')}</div>
   <div class="row small"><label class="link filebtn">Change my photo<input type="file" id="mephoto" accept="image/*"></label>${Camera.can() ? '<button class="link" data-do="selfie">Take a new one</button>' : ''}<button class="link" data-do="meremove">Delete my photo</button></div>
-  <p class="small soft">${PRIVATE}</p><p id="memsg" class="note" role="status" hidden></p></div>`;
+  ${Me.ready.tips.length ? `<p class="small"><b>For realistic previews:</b> ${esc(Me.ready.tips[0])}</p>` : ''}<p class="small soft">${PRIVATE}<span id="pvpace">${pace()}</span></p><p id="memsg" class="note" role="status" hidden></p></div>`;
+}
+/* how realistic previews have gone on this phone, once there is something to say */
+function pace() {
+  const s = Preview.stats(), sec = ms => ms < 950 ? 'under a second' : `${Math.round(ms / 1000)} second${Math.round(ms / 1000) === 1 ? '' : 's'}`;
+  return s.runs < 3 || s.median === null ? '' : ` Realistic previews here usually take ${sec(s.median)}, ${sec(s.p95)} at the slowest, and ${s.failed} of the last ${s.runs} failed.`;
 }
 
 const who = () => `<div class="row"><h1>Fitting room</h1><div class="seg push" role="group" aria-label="Who to dress"><button class="chip" data-do="who" data-v="form" aria-pressed="${!Me.on}">Mannequin</button><button class="chip" data-do="who" data-v="me" aria-pressed="${Me.on}">Me</button></div></div>`;
@@ -92,7 +123,7 @@ function room(A) {
   const L = lookOf(A);
   /* with no photo yet, asking for one comes first. After that, its settings sit below the figure. */
   const ask = Me.on && !Me.ready;
-  return `<div class="lining">${ask ? `<div class="in">${mePanel()}</div>` : ''}<div class="in fitroom"><div id="stage">${figure('room', L, { room: true, tuck: A.fit.tuck, coatOff: A.fit.coatOff, closed: A.fit.closed, midClosed: A.fit.midClosed })}${arrows()}</div><div id="fitfacts">${facts(A, L)}</div></div></div>
+  return `<div class="lining">${ask ? `<div class="in">${mePanel()}</div>` : ''}<div class="in fitroom"><div id="stage">${figure('room', L, roomOpt(A))}<b class="aimark" hidden>AI preview</b>${arrows()}</div><div id="fitside"><div id="pvbox">${previewBox(A, L)}</div><div id="fitfacts">${facts(A, L)}</div></div></div></div>
   <div class="band"><div class="in">${Me.on && !ask ? mePanel() : ''}<div id="racks">${rows(A, L)}</div></div></div>`;
 }
 
@@ -124,7 +155,14 @@ let line = Promise.resolve();
 async function drawOne(c) {
   const f = shown.get(c.dataset.fig);
   if (!f || !c.isConnected) return;
-  const you = Me.on && Me.ready, me = you && (f.opt.room && Me.how === 'photo' ? { photo: you.photo, points: you.points } : { head: you.head });
+  const you = Me.on && Me.ready;
+  let me = you && { head: you.head };
+  if (f.opt.room && photoMode()) {
+    const { A } = Fitting.app, key = keyOf(A, f.L), v = viewOf(A, key), made = v === 'ai' && await Preview.picture(key).catch(() => null);
+    me = made ? { photo: made.image, plain: true } : v === 'original' ? { photo: you.photo, plain: true } : { photo: you.photo, points: you.points };
+    const mark = c.parentNode && c.parentNode.querySelector('.aimark');
+    if (mark) mark.hidden = !made;
+  }
   if (await Figure.draw(c, f.L, { ...f.opt, me })) c.classList.add('on');
   await new Promise(r => setTimeout(r, 0));
 }
@@ -139,14 +177,19 @@ addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout((
 /* ---------- actions ---------- */
 function actions(app) {
   const { A } = app, $ = s => document.querySelector(s);
+  Fitting.app = app;
   /* your photo takes a moment to load, and the screen may be drawn by then */
   openMe().then(() => { if (Me.ready && A.S && A.tab === 'fit') app.draw(); });
   /* a change of clothes redraws the figure and the numbers, and leaves the racks where they were scrolled to */
   function show() {
     const L = lookOf(A), stage = $('#stage');
     if (!stage) return;
-    shown.set('room', { L, opt: { room: true, tuck: A.fit.tuck, coatOff: A.fit.coatOff, closed: A.fit.closed, midClosed: A.fit.midClosed } });
-    stage.querySelector('canvas').setAttribute('aria-label', `A figure wearing ${namesIn(L).join(', ')}`);
+    /* a preview still being made for the last outfit is of no use now */
+    if (Preview.busy && !Preview.state(keyOf(A, L))) Preview.cancel();
+    shown.set('room', { L, opt: roomOpt(A) });
+    stage.querySelector('canvas').setAttribute('aria-label', label(A, L));
+    $('#pvbox').innerHTML = previewBox(A, L);
+    if ($('#pvpace')) $('#pvpace').textContent = pace();
     $('#fitfacts').innerHTML = facts(A, L);
     for (const b of document.querySelectorAll('#racks .thumb')) b.setAttribute('aria-pressed', (A.fit.ids[b.dataset.slot] || '') === b.dataset.id);
     paint(stage);
@@ -175,8 +218,12 @@ function actions(app) {
     try {
       const photo = await app.shrink(file, 1400), body = await Body.find(photo), wrong = Body.problem(body, photo.width, photo.height);
       if (wrong) return tell(wrong);
-      build(photo, body);
-      await Store.me.save({ photo: await app.blobOf(photo, 'image/jpeg', .9), body });
+      /* previews of the last photo go with it */
+      await Preview.clear();
+      const at = Date.now();
+      build(photo, body, at);
+      await Store.me.save({ photo: await app.blobOf(photo, 'image/jpeg', .9), body, at });
+      if (A.fit) { A.fit.view = 'instant'; A.fit.said = null; }
       Me.on = true;
       memo.set({ me: true, how: Me.how });
       app.draw();
@@ -186,7 +233,49 @@ function actions(app) {
     }
   }
 
+  /* a photo saved by an older version has no arms on record. Look at it again, once, before the first preview. */
+  async function relook() {
+    const M = Me.ready;
+    if (M.body.points.arms) return true;
+    const body = await Body.find(M.photo);
+    if (Me.ready !== M) return false;
+    if (Body.problem(body, M.photo.width, M.photo.height)) return false;
+    build(M.photo, body, M.stamp);
+    const rec = await Store.me.load();
+    if (rec) await Store.me.save({ ...rec, body, at: rec.at || M.stamp });
+    return true;
+  }
+  async function preview(how) {
+    if (!photoMode() || Preview.busy) return;
+    const L = lookOf(A), key = keyOf(A, L), stays = () => A.fit && keyOf(A, lookOf(A)) === key;
+    A.fit.said = null;
+    try {
+      if (!Me.ready.body.points.arms) { $('#pvbox').innerHTML = '<div class="pv"><p class="busy" role="status">Looking at your photo again</p></div>'; if (!await relook()) { A.fit.said = { key, tips: ['I could not find all of you in this photo. Use a full-length one, facing the camera, with your arms hanging at your sides.'] }; return show(); } }
+      if (Me.ready.tips.length && how !== 'anyway') { A.fit.said = { key, tips: Me.ready.tips }; return show(); }
+      const work = Preview.make(L, A.fit, Me.ready, j => {
+        const box = $('#pvbox .pvwork');
+        if (!box || !stays()) return;
+        box.querySelector('p').textContent = j.what;
+        box.querySelector('progress').value = j.share;
+      });
+      show();
+      const r = await work;
+      if (!stays()) return;
+      if (r.ok) A.fit.view = 'ai';
+      else A.fit.said = { key, head: 'That one did not come out right, so it was thrown away', text: `${r.wrong[0]} The instant view still works.` };
+    } catch (e) {
+      if (e.message === 'cancelled' || !stays()) return;
+      A.fit.said = { key, head: 'The realistic preview could not be made', text: e.message === 'slow' ? 'It took too long on this phone. The instant view still works.' : 'The instant view still works. If this was the first time, check your connection: the models have to download once.' };
+    }
+    if (A.tab === 'fit') show();
+  }
+
   return {
+    pvgo(d) { return preview(d.v); },
+    pvcancel() { Preview.cancel(); show(); },
+    pvview(d) { A.fit.view = d.v; show(); },
+    pvretry() { Preview.again(); show(); },
+    async pvremove() { await Preview.remove(keyOf(A, lookOf(A))); A.fit.view = 'instant'; show(); app.toast('The preview is deleted. Your photo is still here.'); },
     tryon() { const L = A.looks[A.idx]; if (L) openRoom(L.look); },
     /* one piece from its own page, with the best of the rest around it */
     tryitem() {
@@ -221,7 +310,7 @@ function actions(app) {
     who(d) { Me.on = d.v === 'me'; memo.set({ me: Me.on, how: Me.how }); app.draw(); },
     mehow(d) { Me.how = d.v; memo.set({ me: Me.on, how: Me.how }); app.draw(); },
     async meremove() {
-      try { await Store.me.remove(); } catch (e) { return app.toast('It could not be deleted. Try again.'); }
+      try { await Preview.clear(); await Store.me.remove(); } catch (e) { return app.toast('It could not be deleted. Try again.'); }
       Me.ready = null;
       Me.on = false;
       memo.set({ me: false, how: 'head' });

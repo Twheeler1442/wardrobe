@@ -34,6 +34,8 @@ async function sweep(S) { try { const kept = await asides(), used = new Set([S, 
 
 /* ---- you: a photo for the fitting room. Kept apart from the closet, on this device only, and never in a backup ---- */
 const me = { load: async () => { const r = await kv('readonly', s => s.get('me')); return r && { ...r, photo: whole(r.photo) }; }, save: async r => { const rec = { ...r, photo: await bare(r.photo) }; return kv('readwrite', s => s.put(rec, 'me')); }, remove: () => kv('readwrite', s => s.delete('me')) };
+/* ---- realistic previews of you: a record of their own, so throwing one away never touches the photo ---- */
+const previews = { load: async () => { const r = await kv('readonly', s => s.get('me-previews')); return r && r.map(p => ({ ...p, blob: whole(p.blob) })); }, save: async list => { const rec = await Promise.all(list.map(async p => ({ ...p, blob: await bare(p.blob) }))); return kv('readwrite', s => s.put(rec, 'me-previews')); }, remove: () => kv('readwrite', s => s.delete('me-previews')) };
 
 let dirty = false, canSave = false, chain = Promise.resolve(), timer, retry, onError = () => { }, onState = () => { };
 async function load(kind) {
@@ -150,5 +152,5 @@ async function takeAside(at) {
   return one && one.S;
 }
 
-root.Store = { me, PICS, photosOf, fresh, connect, load, save, flush, addPhoto, photo, dropPhoto, peek, keep, raw, slim, backup, read: Vault.open, bringIn, asides, setAside, takeAside, where: () => C.db ? 'claude' : 'browser', set onMerge(f) { onMerge = f; }, set onError(f) { onError = f; }, set onState(f) { onState = f; } };
+root.Store = { me, previews, PICS, photosOf, fresh, connect, load, save, flush, addPhoto, photo, dropPhoto, peek, keep, raw, slim, backup, read: Vault.open, bringIn, asides, setAside, takeAside, where: () => C.db ? 'claude' : 'browser', set onMerge(f) { onMerge = f; }, set onError(f) { onError = f; }, set onState(f) { onState = f; } };
 })(self);

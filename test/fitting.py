@@ -31,13 +31,22 @@ def go(d, tab): d.evaluate("t => location.hash = t", tab); d.wait_for_timeout(60
 pressed = lambda d, slot: d.evaluate("s => (document.querySelector(`#racks [data-slot=\"${s}\"] .thumb[aria-pressed=true]`) || {}).getAttribute?.('aria-label')", slot)
 
 # What the body finder would say about someone standing in the middle of the photo, wherever it looks. The real one is tried on a blank wall below.
-STAND_IN = """() => { const at = { 0: [.5, .11], 7: [.54, .11], 8: [.46, .11], 11: [.6, .21], 12: [.4, .21], 23: [.55, .5], 24: [.45, .5], 27: [.55, .89], 28: [.45, .89] }; window.asked = 0;
+STAND_IN = """() => { const at = { 0: [.5, .11], 7: [.54, .11], 8: [.46, .11], 11: [.6, .21], 12: [.4, .21], 13: [.64, .36], 14: [.36, .36], 15: [.67, .5], 16: [.33, .5], 17: [.68, .55], 18: [.32, .55], 19: [.68, .55], 20: [.32, .55], 23: [.55, .5], 24: [.45, .5], 25: [.55, .7], 26: [.45, .7], 27: [.55, .89], 28: [.45, .89] }; window.asked = 0;
   const was = Studio.ask; Studio.ask = async (m, ...r) => { if (!m.pose) return was(m, ...r); window.asked++; const p = new Float32Array(195), o = new Float32Array(65536);
     for (let i = 0; i < 33; i++) { const [x, y] = at[i] || [.5, .5]; p.set([x * 256, y * 256, 0, window.hidden ? -5 : 5, 5], i * 5); }
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) o[y * 256 + x] = Math.hypot((x - 128) / 26, (y - 24) / 30) < 1 || Math.abs(x - 128) < 30 && y > 40 ? 6 : -6; return { p, outline: o, present: 1 }; }; }"""
 PERSON = """async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 1000; const g = c.getContext('2d'); g.fillStyle = '#9ab'; g.fillRect(0, 0, 600, 1000); g.fillStyle = '#c0342b'; g.beginPath(); g.ellipse(300, 95, 55, 80, 0, 0, 7); g.fill(); g.fillRect(200, 190, 200, 760);
   return new Promise(ok => c.toBlob(b => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); }, 'image/jpeg', .9)); }"""
 RED_HEAD = "() => { const c = document.querySelector('#stage canvas'), g = c.getContext('2d'), d = g.getImageData(c.width / 2 - 5, c.height * .17, 10, 10).data; return d[0] > 150 && d[1] < 90 && d[3] > 200; }"
+
+# Plain-coloured clothes on the mannequin or on a blank photo, and the colour at a few places on the body (centimetres from between the shoulders).
+LAYERS = """() => { const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  window.sample = async (worn, opt, places) => { const S = 4, x0 = 240, y0 = 60, P = Figure.pointsOf(S, x0, y0), look = {}, at = (x, y) => ({ x: x0 + x * S, y: y0 + (35.5 + y) * S });
+    for (const [k, [type, color]] of Object.entries(worn)) look[k] = { id: 'base-' + type + color, type, color: hex(color), pattern: 'solid' };
+    const body = opt.photo; let elbow = [-24, 29];
+    if (body) { P.shoulders[0].y -= (body.lean || 0) * S / 2; P.shoulders[1].y += (body.lean || 0) * S / 2; if (body.arms !== false) P.arms = [-1, 1].map(s => ({ elbow: at(s * 24, 29), wrist: at(s * 26, 54), seen: 1 })); if (body.bend) { P.arms[0] = { elbow: at(-32, 22), wrist: at(-44, 40), seen: 1 }; elbow = [-32, 22]; } }
+    const c = document.createElement('canvas'); c.width = 480; c.height = 840; const g = c.getContext('2d', { willReadFrequently: true });
+    await Figure.dress(g, P, look, opt); return places.map(p => { const q = p === 'elbow' ? elbow : p, a = at(...q), d = g.getImageData(a.x - 2, a.y - 2, 5, 5).data, s = [0, 0, 0]; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { n++; for (let k = 0; k < 3; k++) s[k] += d[i + k]; } return n ? s.map(v => Math.round(v / n)) : null; }); }; }"""
 
 with sync_playwright() as p:
     b = launch(p); c = phone(b, accept_downloads=True); d = c.new_page(); said = []; d.on('console', lambda m: said.append(m.text[:300]) if m.type in ('warning', 'error') else None); d.goto(URL); ready(d)
@@ -69,6 +78,27 @@ with sync_playwright() as p:
           } finally { c.remove(); }
         }""", photo)
         check('the open jacket shows the selected shirt on ' + ('photo' if photo else 'mannequin'), visible)
+
+    # ---- layers, tucking and bodies of every kind ----
+    d.evaluate(LAYERS); layer = lambda *a: d.evaluate("a => window.sample(...a)", list(a))
+    near = lambda a, b, by=70: a is not None and sum(abs(x - y) for x, y in zip(a, b)) < by
+    blue, red, sand, green = [40, 70, 200], [200, 40, 40], [190, 170, 120], [40, 150, 70]
+    elbow = [-24, 29]
+    check('a vest leaves the sleeves of the shirt showing', near(layer({'top': ['oxford', blue], 'outer': ['vest', red]}, {}, [elbow])[0], blue))
+    check('a jacket covers them', near(layer({'top': ['oxford', blue], 'outer': ['denimjacket', red]}, {}, [elbow])[0], red))
+    got = layer({'top': ['oxford', blue], 'mid': ['cardigan', green], 'outer': ['denimjacket', red]}, {}, [[0, 30], [14, 30]])
+    check('three layers: the open ones show what is under them', near(got[0], blue) and near(got[1], red), got)
+    got = layer({'top': ['oxford', blue], 'mid': ['cardigan', green], 'outer': ['denimjacket', red]}, {'midClosed': True}, [[0, 30]])
+    check('three layers: a closed cardigan hides the shirt', near(got[0], green), got)
+    bad = {}
+    for tuck in (True, False):
+        for state, o in (('open', {}), ('closed', {'closed': True}), ('coat off', {'coatOff': True})):
+            waist, chest = layer({'top': ['oxford', blue], 'bottom': ['chinos', sand], 'outer': ['denimjacket', red]}, {'tuck': tuck, **o}, [[0, 58], [0, 25]])
+            if not near(waist, sand if tuck else blue, 110) or not near(chest, red if state == 'closed' else blue): bad[f'{state}, {"tucked" if tuck else "untucked"}'] = [waist, chest]
+    check('tucked and untucked are right with the jacket open, closed and off', not bad, bad)
+    for what, body in (('tilted shoulders', {'lean': 9}), ('a photo saved before arms were recorded', {'arms': False}), ('a bent arm', {'bend': True})):
+        got = layer({'top': ['longsleeve', blue], 'outer': ['vest', red]}, {'photo': body}, [[0, 20], [8, 30], 'elbow'])
+        check(f'clothes sit right on {what}', near(got[0], blue) and near(got[1], red) and near(got[2], blue), got)
 
     go(d, 'fit'); check('with an empty closet it says what is needed', 'at least one top' in d.inner_text('#view'))
     d.evaluate("document.querySelector('[data-do=closets]').click()"); d.wait_for_timeout(400); d.locator('#sheet [data-do=sample]').first.click(); d.wait_for_timeout(900)
