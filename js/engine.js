@@ -196,6 +196,21 @@ function pickPair(items, ctx, taste, seen = new Set(), rnd = Math.random) {
   return best && { a: best[0], b: best[1], bits: v };
 }
 
+/* ---------- two tabs, one closet ----------
+   base is what both started from, mine is this tab, theirs is what is saved now. Keeps the changes from
+   both. If both changed the same piece, this tab wins. */
+function merge(base, mine, theirs) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), by = S => new Map((S && S.items || []).map(i => [i.id, i])), B = by(base), M = by(mine), T = by(theirs), out = { ...theirs };
+  for (const k of Object.keys(mine)) if (k !== 'items' && !same(mine[k], base && base[k])) out[k] = mine[k];
+  out.items = [...new Set([...M.keys(), ...T.keys()])].flatMap(id => {
+    const b = B.get(id), m = M.get(id), t = T.get(id);
+    if (m && t) return [b && same(m, b) ? t : m];
+    if (m) return b && same(m, b) ? [] : [m];     // gone over there: stays gone, unless it was changed here
+    return b && same(t, b) ? [] : [t];            // gone here: stays gone, unless it was changed over there
+  });
+  return out;
+}
+
 /* ---------- plain-language reasons ---------- */
 function reasons(L, ctx, taste, now = new Date()) {
   const k = L.look, c = comfort(k), out = [], lc = i => i.name.toLowerCase(), v = CORE.map(s => k[s]).filter(Boolean).map(i => prep(i, now));
@@ -299,6 +314,6 @@ function readAsk(text, items = []) {
 }
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const E = { TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, threeLooks, pickPair, reasons, wear, launder, soil, daily, loads, loadOf, byColors, washOf, partners, twinOf, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
+const E = { merge, TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, threeLooks, pickPair, reasons, wear, launder, soil, daily, loads, loadOf, byColors, washOf, partners, twinOf, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
 if (typeof module !== 'undefined' && module.exports) module.exports = E; root.Engine = E;
 })(typeof self !== 'undefined' ? self : globalThis);
