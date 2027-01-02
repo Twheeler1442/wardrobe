@@ -3,40 +3,14 @@
     pip install playwright        # uses the Chrome you already have; otherwise: playwright install chromium
     python3 test/browser.py
 """
-import http.server, json, os, sys, tempfile, threading, functools
-from playwright.sync_api import sync_playwright
+import tempfile
+from harness import *
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-SHOT = lambda n: f'{ROOT}/img/shots/{n}.webp'
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
-server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT)); threading.Thread(target=server.serve_forever, daemon=True).start()
-URL = f'http://127.0.0.1:{server.server_port}/'
-errors, done = [], []
-
-def check(name, ok, more=''):
-    done.append((name, ok)); print(('ok    ' if ok else 'FAIL  ') + name + (f'  {more}' if more != '' and not ok else ''), flush=True)
-
-CLOSET = "() => new Promise(ok => { const r = indexedDB.open('loadout', 1); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('mine'); q.onsuccess = () => { r.result.close(); ok(q.result || null); }; }; })"
-items = lambda d: (d.evaluate(CLOSET) or {}).get('items', [])
 # how much small-scale light and dark is left in the cloth: lower is smoother
 CREASE = """async id => { const im = new Image(); im.src = await Store.photo(id); await im.decode(); const c = document.createElement('canvas'), k = 300 / Math.max(im.width, im.height); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height); const { data: d, width: w, height: h } = g.getImageData(0, 0, c.width, c.height); let s = 0, n = 0; const y = i => .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]; for (let v = 8; v < h - 8; v++) for (let u = 8; u < w - 8; u++) { const i = v * w + u; if ([i, i - 8, i + 8, i - 8 * w, i + 8 * w].some(j => d[j * 4 + 3] < 250)) continue; s += Math.abs(4 * y(i) - y(i - 8) - y(i + 8) - y(i - 8 * w) - y(i + 8 * w)) / (y(i) + 10); n++; } return s / n; }"""
 
-def phone(b, **k):
-    c = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, **k)
-    c.on('weberror', lambda e: errors.append(str(e.error)[:300]))
-    return c
-def ready(d): d.wait_for_function("() => document.querySelector('#files, .cell, #looks')", timeout=20000)
-def settle(d): d.wait_for_timeout(700)
-def upload(d, *names):
-    if not d.locator('#files').count(): d.locator('[data-do=add]').first.click(); d.wait_for_selector('#files', state='attached')
-    d.set_input_files('#files', [SHOT(n) for n in names]); d.wait_for_selector('.rev', timeout=180000)
-    d.wait_for_function("n => document.querySelectorAll('.rev').length >= n && !document.querySelector('#sheet .busy')", arg=len(names), timeout=180000); settle(d)
-close = lambda d: (d.evaluate("document.querySelector('#sheet').close()"), d.wait_for_timeout(300))
-
 with sync_playwright() as p:
-    chrome = next((c for c in [os.environ.get('CHROME'), '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'] if c and os.path.exists(c)), None)
-    b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+    b = launch(p)
     c = phone(b); d = c.new_page(); d.goto(URL); ready(d)
 
     check('opens on your own closet, empty, with upload first', d.evaluate("document.querySelector('#files') && !document.querySelector('.cell') && /all in one place/.test(document.body.innerText)"))
@@ -79,8 +53,11 @@ with sync_playwright() as p:
     check('two open tabs keep both sets of changes', len(L) == 3 and any(i['name'] == 'Renamed in tab one' for i in L), [i['name'] for i in L]); e.close(); close(d)
 
     # backup, wipe, restore
-    d.reload(); ready(d); d.wait_for_selector('.cell'); tmp = tempfile.mkdtemp(); text = d.evaluate("async () => (await Store.backup(JSON.parse(JSON.stringify(%s)))).text()" % '(await new Promise(ok => { const r = indexedDB.open("loadout", 1); r.onsuccess = () => { const q = r.result.transaction("kv").objectStore("kv").get("mine"); q.onsuccess = () => ok(q.result); }; }))')
-    f = f'{tmp}/b.json'; open(f, 'w').write(text); c2 = phone(b); n = c2.new_page(); n.goto(URL); ready(n); n.evaluate("document.querySelector('[data-do=closets]').click()"); n.wait_for_selector('#restore', state='attached'); n.set_input_files('#restore', f); n.wait_for_selector('.cell', timeout=30000); settle(n); L = items(n)
+    d.reload(); ready(d); d.wait_for_selector('.cell'); tmp = tempfile.mkdtemp();
+    closets(d); d.locator('[data-do=backup]').click(); d.wait_for_selector('[data-do=backsave]', timeout=60000); f = f'{tmp}/b.loadout'
+    with d.expect_download() as got: d.locator('[data-do=backsave]').click()
+    got.value.save_as(f); close(d)
+    c2 = phone(b); n = c2.new_page(); n.goto(URL); ready(n); n.evaluate("document.querySelector('[data-do=closets]').click()"); n.wait_for_selector('#restore', state='attached'); n.set_input_files('#restore', f); n.wait_for_selector('.cell', timeout=30000); settle(n); L = items(n)
     check('a backup restores on another phone, photos and all', len(L) == 3 and n.evaluate("async ids => { for (const id of ids) { const im = new Image(); im.src = await Store.photo(id); await im.decode(); if (!im.width) return false; } return true; }", [i[k] for i in L for k in ('orig', 'photo', 'rough', 'before')]), len(L)); c2.close()
 
     # the sample closet is separate
@@ -98,6 +75,4 @@ with sync_playwright() as p:
     check('without the iron the studio shot still works', len(L) == 1 and bool(L[0].get('photo')) and not L[0].get('rough'), L); c4.close()
     b.close()
 
-errors = [e for e in errors if 'net::' not in e]
-check('no errors in the page', not errors, errors)
-bad = [n for n, ok in done if not ok]; print(f'\n{len(done) - len(bad)} of {len(done)} passed'); sys.exit(1 if bad else 0)
+finish()

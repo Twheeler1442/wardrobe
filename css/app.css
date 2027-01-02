@@ -135,3 +135,10 @@ article.rev{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.flags{dis
 .laundry.first{margin:0 0 16px}
 .how{margin-top:12px}.stack{display:grid;gap:10px;margin-top:20px;max-width:420px}
 @media(min-width:760px){.hello .acts{max-width:340px}}
+
+/* keeping it safe: the Home Screen step, backups, closets put away */
+.homefirst .lead{margin:14px 0 4px;max-width:34em;font-size:17px}.homefirst .how{margin:16px 0 22px;font-size:17px}.homefirst h1{font-size:clamp(30px,8vw,48px)}
+.how li svg.i{width:20px;height:20px;vertical-align:-4px}
+.acts.fit .btn{flex:1 1 auto;padding:0 16px}
+.figs.restoring{grid-template-columns:1fr 1fr;margin:0}
+.keptrow{flex-wrap:nowrap;padding:12px 0;border-top:1px solid var(--rule);margin-top:10px}.keptrow .btn{flex:none}

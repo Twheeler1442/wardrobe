@@ -27,7 +27,7 @@ async function saveBrowser(S) {
 /* picks up what another tab saved, as long as nothing here is waiting to be saved */
 async function fresh() { if (C.db || !canSave || dirty) return; try { const S = await kv('readonly', s => s.get('mine')); if (S && (S.rev || 0) !== seen.rev && !dirty) { seen = { rev: S.rev || 0, S }; onMerge(copy(S)); } } catch (e) { } }
 /* photos nobody uses any more, left behind when the page closed mid-change. Only ones over a day old. */
-async function sweep(S) { try { const used = new Set(S.items.flatMap(photosOf)), keys = await kv('readonly', s => s.getAllKeys()), old = Date.now() - 864e5; for (const k of keys) if (/^ph/.test(k) && !used.has(k) && parseInt(k.slice(2, 10), 36) < old) await kv('readwrite', s => s.delete(k)); } catch (e) { } }
+async function sweep(S) { try { const kept = await asides(), used = new Set([S, ...kept.map(a => a.S)].flatMap(x => x.items).flatMap(photosOf)), keys = await kv('readonly', s => s.getAllKeys()), old = Date.now() - 864e5; for (const k of keys) if (/^ph/.test(k) && !used.has(k) && parseInt(k.slice(2, 10), 36) < old) await kv('readwrite', s => s.delete(k)); } catch (e) { } }
 
 let dirty = false, canSave = false, chain = Promise.resolve(), timer, retry, onError = () => { }, onState = () => { };
 async function load(kind) {
@@ -47,13 +47,91 @@ const keep = () => { try { if (navigator.storage && navigator.storage.persist) n
 
 /* ---- photos ---- */
 /* every picture a piece can have: the photo itself, the one shown, one with its creases, one fully ironed, and the lined-up before */
-const PICS = ['orig', 'photo', 'rough', 'flat', 'before'], photosOf = i => PICS.map(k => i[k]).filter(Boolean);
-async function addPhoto(blob) { if (await connect() && C.assets) { const a = await C.assets.upload(blob); blobs.set(a.id, a.url || '/_blob/' + a.id); return a.id; } const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await kv('readwrite', s => s.put(blob, id)); blobs.set(id, URL.createObjectURL(blob)); return id; }
-async function photo(id) { if (blobs.has(id)) return blobs.get(id); if (await connect() && !/^ph/.test(id)) return '/_blob/' + id; const b = await kv('readonly', s => s.get(id)); const u = URL.createObjectURL(b); blobs.set(id, u); return u; }
+const { PICS, photosOf } = Vault;
+async function addPhoto(blob) {
+  if (await connect() && C.assets) {
+    const a = await C.assets.upload(await Pictures.plain(blob));
+    blobs.set(a.id, a.url || '/_blob/' + a.id);
+    return a.id;
+  }
+  const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await kv('readwrite', s => s.put(blob, id));
+  return id;
+}
+/* the file itself, exactly as it was saved */
+async function raw(id) {
+  if (await connect() && !/^ph/.test(id)) {
+    const r = await fetch(blobs.get(id) || '/_blob/' + id);
+    if (!r.ok) throw new Error('photo ' + r.status);
+    return r.blob();
+  }
+  const b = await kv('readonly', s => s.get(id));
+  if (!b) throw new Error('photo missing');
+  return b;
+}
+/* an address an <img> can show. max: a smaller copy will do, which saves memory where pictures are joined from two halves */
+async function photo(id, max) {
+  const small = max && blobs.get(id + '@' + max), u = small || blobs.get(id);
+  if (u) return u;
+  if (await connect() && !/^ph/.test(id)) return '/_blob/' + id;
+  const b = await raw(id), cut = Pictures.isCutout(b), made = await Pictures.url(b, max);
+  blobs.set(cut && max ? id + '@' + max : id, made);
+  return made;
+}
 async function dropPhoto(id) { if (!id) return; try { if (C.assets && !/^ph/.test(id)) await C.assets.delete(id); else await kv('readwrite', s => s.delete(id)); } catch (e) { } }
+
+/* Pictures saved as big PNGs before there was a smaller way. A few at a time, each replaced only once the
+   small copy has been read back. */
+async function slim(most = 30) {
+  if (C.db || await Pictures.canWebp()) return 0;
+  const keys = (await kv('readonly', s => s.getAllKeys())).filter(k => /^ph/.test(k));
+  let done = 0;
+  for (const id of keys) {
+    if (done >= most || document.hidden) break;
+    try {
+      const big = await kv('readonly', s => s.get(id));
+      if (!big || big.type !== 'image/png') continue;
+      const c = await Pictures.draw(big), small = await Pictures.split(c), back = await Pictures.draw(small);
+      if (small.size < big.size && back.width === c.width && back.height === c.height) await kv('readwrite', s => s.put(small, id));
+      done++;
+    } catch (e) { /* it stays as it was */ }
+  }
+  return done;
+}
+
 /* ---- one file with the whole closet in it, photos included ---- */
-const dataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
-async function backup(S, onStep = () => { }) { const ids = [...new Set(S.items.flatMap(photosOf))], photos = {}; let n = 0; for (const id of ids) { try { photos[id] = await dataUrl(await (await fetch(await photo(id))).blob()); } catch (e) { } onStep(++n, ids.length); } return new Blob([JSON.stringify({ app: 'loadout', v: 1, made: new Date().toISOString(), closet: S, photos })], { type: 'application/json' }); }
-async function restore(file, onStep = () => { }) { const j = JSON.parse(await file.text()); if (!j || j.app !== 'loadout' || !j.closet || !Array.isArray(j.closet.items)) throw new Error('not a backup'); const map = {}, all = Object.entries(j.photos || {}).filter(([, u]) => /^data:image\/(webp|jpeg|png);base64,/.test(u)); let n = 0; for (const [id, u] of all) { map[id] = await addPhoto(await (await fetch(u)).blob()); onStep(++n, all.length); } return { ...j.closet, items: j.closet.items.map(i => ({ ...i, ...Object.fromEntries(PICS.filter(k => i[k]).map(k => [k, map[i[k]]])) })) }; }
-root.Store = { PICS, photosOf, fresh, connect, load, save, flush, addPhoto, photo, dropPhoto, peek, keep, backup, restore, where: () => C.db ? 'claude' : 'browser', set onMerge(f) { onMerge = f; }, set onError(f) { onError = f; }, set onState(f) { onState = f; } };
+/* makes the file, then reads all of it back before calling it good */
+async function backup(S, onStep) {
+  const made = await Vault.pack(S, raw, onStep);
+  if (!await Vault.check(made.blob)) throw new Error('the file did not read back');
+  return made;
+}
+/* copies pieces out of a backup, with their photos, under new photo names so nothing here is overwritten */
+async function bringIn(file, items, onStep = () => { }) {
+  const ids = [...new Set(items.flatMap(photosOf))].filter(id => file.photo(id)), names = new Map();
+  let n = 0;
+  try {
+    for (const id of ids) { names.set(id, await addPhoto(await file.photo(id))); onStep(++n, ids.length); }
+  } catch (e) {
+    for (const id of names.values()) dropPhoto(id);
+    throw e;
+  }
+  return items.map(i => ({ ...i, ...Object.fromEntries(PICS.filter(k => i[k]).map(k => [k, names.get(i[k])])) }));
+}
+
+/* ---- closets set aside: when one is replaced, the old one is kept for a week ---- */
+const WEEK = 7 * 864e5;
+async function asides() {
+  const all = await kv('readonly', s => s.get('aside')) || [], now = all.filter(a => Date.now() - a.at < WEEK);
+  if (now.length !== all.length) await kv('readwrite', s => s.put(now, 'aside'));
+  return now;
+}
+async function setAside(S) { const all = await asides(); await kv('readwrite', s => s.put([...all, { at: Date.now(), S: copy(S) }], 'aside')); }
+async function takeAside(at) {
+  const all = await asides(), one = all.find(a => a.at === at);
+  if (one) await kv('readwrite', s => s.put(all.filter(a => a !== one), 'aside'));
+  return one && one.S;
+}
+
+root.Store = { PICS, photosOf, fresh, connect, load, save, flush, addPhoto, photo, dropPhoto, peek, keep, raw, slim, backup, read: Vault.open, bringIn, asides, setAside, takeAside, where: () => C.db ? 'claude' : 'browser', set onMerge(f) { onMerge = f; }, set onError(f) { onError = f; }, set onState(f) { onState = f; } };
 })(self);
