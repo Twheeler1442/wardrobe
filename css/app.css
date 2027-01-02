@@ -134,3 +134,4 @@ article.rev{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.flags{dis
 .rev .cmp,.hello .cmp{margin:0}.hello .cmp{border-radius:6px;max-height:none;box-shadow:0 8px 26px #0003}.hello h1{font-size:clamp(32px,8.4vw,54px)}.hello p{margin:14px 0 18px;max-width:32em;font-size:17px}.hello .small{margin:14px 0 0;font-size:14px}.hello .btn{min-height:54px;font-size:17px}.hello{align-items:center}
 .laundry.first{margin:0 0 16px}
 .how{margin-top:12px}.stack{display:grid;gap:10px;margin-top:20px;max-width:420px}
+@media(min-width:760px){.hello .acts{max-width:340px}}

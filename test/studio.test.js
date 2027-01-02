@@ -1,6 +1,6 @@
 /* The parts of the photo clean-up and saving that can be checked without a browser. */
 const { test } = require('node:test'), assert = require('node:assert/strict');
-require('../js/cutout.js'); const E = require('../js/engine.js'), { mask } = globalThis.Cutout;
+require('../js/cutout.js'); const E = require('../js/engine.js'), { mask, isGap } = globalThis.Cutout;
 
 /* A plain shirt with long sleeves on a wooden floor, and what the outline model said about it. */
 const W = 160, H = 160, torso = (x, y) => x > 50 && x < 110 && y > 24 && y < 140, sleeve = (x, y) => y > 30 && y < 130 && (Math.abs(x - (46 - (y - 30) * .3)) < 8 || Math.abs(x - (114 + (y - 30) * .3)) < 8);
@@ -21,6 +21,13 @@ test('floor the model mistook for cloth is taken out', () => {
   const { d, P } = scene(() => [60, 74, 52], [190, 150, 104], (x, y, on) => on || y > 60 && y < 100 && x > 30 && x < 130 ? .96 : .01);
   const { out } = mask(d, W, H, 0, true, false, P), between = (x, y) => y > 75 && y < 96 && x < 49 && x > 44 - (y - 30) * .3 + 12 && !sleeve(x, y);
   assert.ok(share(out, torso) > .97); assert.ok(share(out, between) < .2, `floor kept: ${share(out, between).toFixed(2)}`);
+});
+test('a gap closed off between sleeve and body is opened, but a white zip and a white print stay', () => {
+  const closed = (x, y) => torso(x, y) || sleeve(x, y) || y > 30 && y < 128 && x > 30 && x < 130, gap = (x, y) => closed(x, y) && !torso(x, y) && !sleeve(x, y) && y > 80 && y < 118 && x > 40 && x < 120, zip = (x, y) => Math.abs(x - 80) < 2 && y > 30 && y < 136, print = (x, y) => Math.abs(x - 96) < 7 && Math.abs(y - 60) < 6;
+  const { d, P } = scene((x, y) => zip(x, y) || print(x, y) ? [226, 226, 224] : [150, 40, 46], [224, 222, 218], (x, y, on) => on || closed(x, y) ? .98 : .01);
+  const { out } = mask(d, W, H, 0, true, false, P); assert.ok(share(out, gap) < .25, `gap kept: ${share(out, gap).toFixed(2)}`);
+  const at = f => { const L = []; for (let i = 0; i < W * H; i++) if (f(i % W, i / W | 0)) L.push(i); return L; }, box = [22, 24, 138, 139], left = (x, y) => gap(x, y) && x < 80;
+  assert.ok(isGap(at(left), W, box)); assert.ok(!isGap(at(zip), W, box)); assert.ok(!isGap(at(print), W, box));
 });
 test('a garment the colour of its background is still left to the model', () => {
   const { d, P } = scene(() => [226, 224, 219], [229, 227, 223], (x, y, on) => on ? .99 : .01);

@@ -25,6 +25,12 @@
 - **Photos and video come first.** Adding by hand is a small link at the bottom, for things you cannot shoot.
 - **Clean up the real photo, do not redraw it.** An image generator makes prettier pictures, but it invents stitching, logos and color, costs money per photo, and needs an upload. This keeps the person's own garment, works offline and is free. The original is always kept, so a shot can be redone.
 - **A small model, then plain image work.** Color clusters alone failed on wood floors, patterned blankets and dark rooms. U2-Net-p finds the garment in all of those; colors and edges then fix what it gets slightly wrong. It is 3 MB, against 44 MB for the full-size version, which was only a little better.
+- **The closet is the front page.** It used to open on a finished outfit from sample clothes, which looked like someone else's app. Now it opens on your own clothes, or on one big upload button when there are none.
+- **Ironing is a model, not a filter.** A blur strong enough to remove a crease also removes stripes, pockets and knit. Telling them apart needs something that has seen both, so a small network predicts only the shading of the creases and the app divides it out of the full-size photo. An image generator would iron harder, but it redraws the garment.
+- **Keep the un-ironed cutout.** Switching between ironed, lightly and as it was is then instant, and a bad result is never the only one.
+- **Photo and result go through the same moves** (turn, square, crop), so they line up and can be laid over each other for the slider.
+- **The two color models check each other.** The outline model's mistakes used to become the floor's colors or the cloth's colors, and each round made them worse.
+- **Saves look before they write.** Each one compares against what is stored and merges by piece, so a second tab or a failed read cannot wipe a closet.
 - **Save first, ask later.** A found piece goes straight in the closet. Without a sure type it waits there, out of the outfits, until one tap names it. Nothing is lost by closing the page.
 - **Picking an outfit makes it dirty** by default, since that is what most people mean. Coats, shoes, belts and hats count wears instead. One switch changes it to each piece's own wash count.
 - **Laundry photos are matched by eye.** Claude gets the pile plus numbered contact sheets of the closet, not just names. Sure matches are applied at once and can be flipped; unsure ones wait for a tap.
@@ -33,6 +39,6 @@
 
 ## Next
 
-1. An optional image-model redraw beside the studio shot, for pieces that were shot badly.
+1. Train the iron on real before-and-after pairs: shoot a few dozen shirts, iron them, shoot them again.
 2. A morning view that reads the calendar and forecast on its own.
 3. Dresses, skirts and suits.
