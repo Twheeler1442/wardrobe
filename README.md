@@ -12,7 +12,7 @@ Runs in the browser on a phone or computer. Nothing to install, no account. It o
 
 **Why it is different**
 
-- **It irons the picture.** A small model trained for this app works out which light and dark is a crease and takes only that away. Stripes, logos, seams and buttons stay. Slide between your photo and the result, and choose ironed, lightly ironed or as it was.
+- **It irons the picture.** A small model trained for this app works out which light and dark is a crease and takes only that away. Stripes, logos, zips and the fade in your jeans stay. Slide between your photo and the result, and choose ironed, lightly ironed or as it was.
 - **It is still your photo.** Nothing is redrawn or invented, and your original is always kept.
 - **It all happens on your phone.** Cutting out and ironing need no upload, no account and no fee.
 - **It saves itself.** Pick ten photos at once and ten pieces are in your closet, named and sorted. Fix anything later.
@@ -113,7 +113,7 @@ These are simulated people. Real taste is messier.
 
 **Cutting it out.** Everything runs on the device; no photo is uploaded for this. U2-Net-p, a 3 MB outline model, looks at the whole photo and then again up close. Color clusters and edges then correct it in both directions: a cuff it lost track of is found again by its color, and floor showing between a sleeve and the body is taken out. A guided filter fits the outline to the real edge of the fabric.
 
-**Ironing.** A 1 MB model made for this app looks at the cloth and answers one question: how much of the light and dark here is a crease? Only that is removed, as a change in brightness at low resolution, so the weave and every thread of the original stay. It tells a crease from a print the way you would: a crease changes how bright cloth is but not its color, and a print changes both. There is no public set of the same clothes before and after ironing, so it learned from wrinkles drawn as height maps, lit from the side and laid over 2,345 real garments and endless drawn ones. Quilted jackets, shoes, belts and hats are not ironed; knits and coats get a lighter hand. The training code is in [tools/iron](tools/iron).
+**Ironing.** A 1 MB model made for this app looks at the cloth and answers one question: how much of the light and dark here is a crease? Only that is removed, as a change in brightness at low resolution, so the weave of the original stays. Where cloth is clearly creased, leftover fine lines are pressed a little harder. Anything with a sharp edge and its own color or brightness (a logo, a drawstring, a button) is left alone, and so are heather, tweed and worn denim. It tells a crease from a print the way you would: a crease changes how bright cloth is but not its color, and a print changes both. There is no public set of the same clothes before and after ironing, so it learned from wrinkles drawn as height maps, lit from the side and laid over 2,345 real garments and endless drawn ones. Quilted jackets, shoes, belts and hats are not ironed; knits and coats get a lighter hand. The training code is in [tools/iron](tools/iron).
 
 **Finishing.** The light is evened out, the room's tint comes off when the background is neutral enough to show it, and the piece is straightened and laid on a soft shadow. Dark, blurry, cut-off and far-away shots are flagged with what to do about it.
 
@@ -157,7 +157,7 @@ The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 - The outline slips when a garment nearly matches what is behind it, or when stripes make it look like two things. "Keep more", "Remove more" and Retake are there for that.
 - Phones often save a photo taken from straight above on its side. Claude turns those upright; without Claude there is a Turn button.
 - It irons the light and dark of a crease, not the shape of the cloth. Creases come out softer, not always gone, and deep folds, bunched hems and a tucked-under sleeve stay as they are. Laying a piece flat still helps.
-- It was trained on drawn wrinkles. On very shiny or very busy fabric it can leave creases in or soften a fine detail. *As it was* brings the detail back.
+- It was trained on drawn wrinkles. On very shiny or very busy fabric it can leave creases in, and a faint detail in the same color as the cloth, like white buttons on a white shirt, can soften. *Lightly ironed* or *As it was* brings it back.
 - The first photo downloads about 17 MB of model. After that it is quick.
 - Menswear basics only. No dresses, skirts or suits as a set.
 - Style rules are one opinion, written down. Taste learning is what bends them toward you.
