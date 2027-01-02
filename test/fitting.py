@@ -34,7 +34,7 @@ pressed = lambda d, slot: d.evaluate("s => (document.querySelector(`#racks [data
 STAND_IN = """() => { const at = { 0: [.5, .11], 7: [.54, .11], 8: [.46, .11], 11: [.6, .21], 12: [.4, .21], 23: [.55, .5], 24: [.45, .5], 27: [.55, .89], 28: [.45, .89] }; window.asked = 0;
   const was = Studio.ask; Studio.ask = async (m, ...r) => { if (!m.pose) return was(m, ...r); window.asked++; const p = new Float32Array(195), o = new Float32Array(65536);
     for (let i = 0; i < 33; i++) { const [x, y] = at[i] || [.5, .5]; p.set([x * 256, y * 256, 0, window.hidden ? -5 : 5, 5], i * 5); }
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) o[y * 256 + x] = Math.hypot((x - 128) / 26, (y - 24) / 30) < 1 || Math.abs(x - 128) < 30 && y > 40 ? 6 : -6; return { p, outline: o }; }; }"""
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) o[y * 256 + x] = Math.hypot((x - 128) / 26, (y - 24) / 30) < 1 || Math.abs(x - 128) < 30 && y > 40 ? 6 : -6; return { p, outline: o, present: 1 }; }; }"""
 PERSON = """async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 1000; const g = c.getContext('2d'); g.fillStyle = '#9ab'; g.fillRect(0, 0, 600, 1000); g.fillStyle = '#c0342b'; g.beginPath(); g.ellipse(300, 95, 55, 80, 0, 0, 7); g.fill(); g.fillRect(200, 190, 200, 760);
   return new Promise(ok => c.toBlob(b => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); }, 'image/jpeg', .9)); }"""
 RED_HEAD = "() => { const c = document.querySelector('#stage canvas'), g = c.getContext('2d'), d = g.getImageData(c.width / 2 - 5, c.height * .17, 10, 10).data; return d[0] > 150 && d[1] < 90 && d[3] > 200; }"
@@ -87,6 +87,8 @@ with sync_playwright() as p:
 
     d.locator('[data-do=who][data-v=me]').click(); d.wait_for_timeout(500)
     check('Me asks for a photo first, above the figure', d.evaluate("document.querySelector('.mebox').getBoundingClientRect().top < document.querySelector('#stage').getBoundingClientRect().top") and 'stays on this device' in d.inner_text('.mebox'))
+    fooled = d.evaluate("""async names => { const out = []; for (const n of names) { const im = new Image(); im.src = `img/shots/${n}.webp`; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); if (!Body.problem(await Body.find(c), c.width, c.height)) out.push(n); } return out; }""", ['polo-green', 'ox-white', 'jn-black', 'g-blur', 'jk-field', 'tee-black', 'ch-olive', 'gs-black', 'bt-chelsea', 'jk-parka'])
+    check('clothes on their own are never taken for a person', not fooled, fooled)
     d.set_input_files('#mephoto', f'{ROOT}/img/shots/g-far.webp'); d.wait_for_function("() => /whole person|standing|upright|did not load|could not be used/.test(document.querySelector('#memsg').textContent)", timeout=120000)
     check('the real body finder runs, and turns down a photo with nobody in it', 'not' in d.inner_text('#memsg') and 'load' not in d.inner_text('#memsg') and 'used' not in d.inner_text('#memsg'), [d.inner_text('#memsg'), said])
     import base64; photo = {'name': 'me.jpg', 'mimeType': 'image/jpeg', 'buffer': base64.b64decode(d.evaluate(PERSON))}; d.evaluate(STAND_IN)

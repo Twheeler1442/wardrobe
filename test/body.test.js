@@ -5,13 +5,17 @@ const Body = require('../js/body.js');
 /* someone standing straight, 1,000 pixels tall, as the model would report it */
 const standing = (more = {}) => ({
   points: { shoulders: [{ x: 200, y: 200 }, { x: 400, y: 200 }], hips: [{ x: 250, y: 510 }, { x: 350, y: 510 }], ankles: [{ x: 250, y: 950 }, { x: 350, y: 950 }] },
-  face: [{ x: 300, y: 90 }, { x: 270, y: 80 }, { x: 330, y: 80 }], seen: .95, ...more,
+  face: [{ x: 300, y: 90 }, { x: 270, y: 80 }, { x: 330, y: 80 }], seen: .95, present: .99, ...more,
 });
 
 test('a person standing head to shoes is fine', () => assert.equal(Body.problem(standing(), 600, 1000), null));
 
 test('no person, or only part of one, says what photo to take', () => {
   assert.match(Body.problem(standing({ seen: .1 }), 600, 1000), /head to shoes/);
+});
+
+test('a shirt hanging on a wall has shoulders too, and is not a person', () => {
+  assert.match(Body.problem(standing({ present: .4 }), 600, 1000), /head to shoes/);
 });
 
 test('sitting down is named as the problem', () => {

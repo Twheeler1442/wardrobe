@@ -25,7 +25,8 @@ function frame(points, hipX) {
 /* what is wrong with the photo, in words, or null when it will do */
 const WHOLE = 'I could not see one whole person from head to shoes. Try a full-length photo in good light.';
 function problem(body, w, h) {
-  if (body.seen < .35) return WHOLE;
+  /* present: is anyone there at all? seen: how clearly the least visible of the six points shows */
+  if (body.present < .6 || body.seen < .35) return WHOLE;
   const S = middle(body.points.shoulders), H = middle(body.points.hips), A = middle(body.points.ankles);
   if (Math.abs(A.x - S.x) > Math.abs(A.y - S.y) || A.y < S.y) return 'That photo is on its side. Use one taken upright.';
   if (A.y > h * 1.01 || S.y < 0) return WHOLE;
@@ -48,7 +49,7 @@ async function look(photo, { x, y, size }) {
   g.drawImage(photo, -left * k, -top * k, photo.width * k, photo.height * k);
   const rgba = g.getImageData(0, 0, N, N).data, out = await Studio.ask({ pose: rgba }, 90000, [rgba.buffer]);
   const points = Array.from({ length: 33 }, (_, i) => ({ x: left + out.p[i * 5] / k, y: top + out.p[i * 5 + 1] / k, seen: sigmoid(out.p[i * 5 + 3]) }));
-  return { points, outline: out.outline, left, top, size };
+  return { points, outline: out.outline, present: out.present, left, top, size };
 }
 async function find(photo) {
   const { width: w, height: h } = photo;
@@ -61,6 +62,7 @@ async function find(photo) {
     points: { shoulders: SHOULDERS.map(at), hips: HIPS.map(at), ankles: ANKLES.map(at) },
     face: [NOSE, ...EARS].map(at),
     seen: Math.min(...[...SHOULDERS, ...HIPS, ...ANKLES].map(i => r.points[i].seen)),
+    present: r.present,
     mask: { alpha: mask, left: r.left, top: r.top, size: r.size },
   };
 }

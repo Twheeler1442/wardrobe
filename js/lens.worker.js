@@ -28,7 +28,7 @@ async function body(rgba) {
   const s = await openPose(), n = rgba.length / 4, side = Math.sqrt(n), x = new Float32Array(n * 3);
   for (let i = 0, j = 0; i < rgba.length; i += 4) for (let c = 0; c < 3; c++) x[j++] = rgba[i + c] / 255;
   const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, [1, side, side, 3]) });
-  return { p: Float32Array.from(r[s.outputNames[0]].data), outline: Float32Array.from(r[s.outputNames[2]].data) };
+  return { p: Float32Array.from(r[s.outputNames[0]].data), outline: Float32Array.from(r[s.outputNames[2]].data), present: r[s.outputNames[1]].data[0] };
 }
 
 /* one job at a time: the runner cannot do two at once */
