@@ -46,6 +46,30 @@ with sync_playwright() as p:
         f = d.evaluate(f"async () => ({HANG})({L})"); bad = wrong(f)
         check(f'all {len(f)} {what} hang in the right place', not bad, bad)
 
+    # A different shirt must change the chest pixels through an open jacket only.
+    for photo in (False, True):
+        visible = d.evaluate("""async photo => {
+          const item = id => ({ ...DEMO_ITEMS.find(i => i.id === id), sample: true });
+          const c = document.createElement('canvas');
+          c.style = 'position:fixed;width:240px;height:500px';
+          document.body.append(c);
+          try {
+            const bg = document.createElement('canvas');
+            bg.width = 240; bg.height = 500;
+            const points = Figure.pointsOf(2.5, 120, 35);
+            points.shoulders[0].y -= 5;
+            points.shoulders[1].y += 5;
+            const me = photo ? { photo: bg, points } : null;
+            const chest = async (id, closed) => {
+              await Figure.draw(c, { top: item(id), outer: item('jk-puffer') }, { me, closed });
+              return c.getContext('2d').getImageData(c.width / 2, c.height * .35, 1, 1).data[0];
+            };
+            return await chest('tee-white', false) - await chest('tee-black', false) > 60 &&
+              Math.abs(await chest('tee-white', true) - await chest('tee-black', true)) < 10;
+          } finally { c.remove(); }
+        }""", photo)
+        check('the open jacket shows the selected shirt on ' + ('photo' if photo else 'mannequin'), visible)
+
     go(d, 'fit'); check('with an empty closet it says what is needed', 'at least one top' in d.inner_text('#view'))
     d.evaluate("document.querySelector('[data-do=closets]').click()"); d.wait_for_timeout(400); d.locator('#sheet [data-do=sample]').first.click(); d.wait_for_timeout(900)
 
@@ -69,7 +93,13 @@ with sync_playwright() as p:
     d.locator('#racks [data-slot=outer] .thumb').first.click(); d.locator('#racks [data-slot=mid] .thumb').first.click(); d.locator('#racks .thumb[aria-label="Blue oxford"]').click(); d.locator('#racks .thumb[aria-label="Khaki chinos"]').click(); d.wait_for_timeout(600)
     check('a button-down with chinos is tucked in by itself', d.locator('[data-do=fittuck]').inner_text() == 'Untuck'); was = sum_of(d)
     d.locator('[data-do=fittuck]').click(); d.wait_for_timeout(600); check('and can be untucked', sum_of(d) != was and d.locator('[data-do=fittuck]').inner_text() == 'Tuck in')
-    d.locator('#racks .thumb[aria-label^="Blue down puffer"]').click(); d.wait_for_timeout(600); was = sum_of(d); d.locator('[data-do=fitcoat]').click(); d.wait_for_timeout(600)
+    d.locator('#racks .thumb[aria-label^="Blue down puffer"]').click(); d.wait_for_timeout(600); was = sum_of(d)
+    front = d.locator('[data-do=fitfront][data-slot=outer]')
+    front.click(); d.wait_for_timeout(600)
+    check('the jacket closes over the shirt', front.inner_text().lower().startswith('open') and sum_of(d) != was)
+    front.click(); d.wait_for_timeout(600)
+    check('reopening restores the same outfit', sum_of(d) == was)
+    d.locator('[data-do=fitcoat]').click(); d.wait_for_timeout(600)
     check('the coat comes off and on', sum_of(d) != was)
     seen = set()
     for _ in range(3): d.locator('[data-do=fitnext]').click(); d.wait_for_timeout(500); seen.add(d.inner_text('.wearing'))

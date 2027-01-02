@@ -13,7 +13,7 @@ Runs in the browser on a phone or computer. Nothing to install, no account. It o
 **Why it is different**
 
 - **It irons the picture.** A small model trained for this app works out which light and dark is a crease and takes only that away. Stripes, logos, zips and the fade in your jeans stay. Slide between your photo and the result, and choose ironed, lightly ironed or as it was.
-- **You see it on.** Outfits hang on a mannequin at their real sizes, made from your own photos. Add one full-length photo and it is your head on the figure.
+- **You see it on.** Outfits hang on a mannequin at estimated sizes, made from your own photos. Add one full-length photo and it is your head on the figure.
 - **It is still your photo.** Nothing is redrawn or invented, and your original is always kept.
 - **It all happens on your phone.** Cutting out and ironing need no upload, no account and no fee.
 - **It saves itself.** Pick ten photos at once and ten pieces are in your closet, named and sorted. Fix anything later.
@@ -59,6 +59,10 @@ No photo? Pick a type and color and you get a realistic stand-in.
 ![Six outfits on mannequins: denim jacket and jeans, tucked-in shirt and chinos, cable knit, gym clothes, blazer and trousers, puffer and beanie](docs/fitting.webp)
 
 - **Change a piece** with the arrows, by swiping across the chest, legs or feet, or by tapping one in the rows below.
+- **Open** or **Close** a jacket, blazer or cardigan over your shirt. Try **Coat off** to compare without the outer layer. These controls change the preview only.
+
+![One tee alone, under four open layers and under a closed denim jacket](docs/layers.webp)
+
 - **Tuck in** and **Coat off** do what they say. A button-down with smart trousers tucks itself in.
 - **Dress me** brings the next good outfit for today's weather and occasion. **Wear this** records it and sends what needs washing to the hamper.
 - **Me** asks for one full-length photo: facing the camera, head to shoes, arms a little away from your sides. Then choose *My head on the figure*, or *My whole photo* with the clothes laid over it.
@@ -156,7 +160,7 @@ These are simulated people. Real taste is messier.
 
 **Knowing what it is.** In Claude, Claude names each piece. Everywhere else, a tiny network guesses from the outline, inner edges and color. Tested on photos it had not seen, out of 3,775: right first time 78% of the time, in its top three 94%, and right 96% of the time when it is sure enough to file the piece without asking.
 
-**The figure.** Each garment is drawn at its real length (a T-shirt is 71 cm, jeans 103 cm) on a body 180 cm tall, so a shirt and a coat are the right size next to each other. It finds the cloth in the picture, finds the fork in a pair of trousers and swings each leg in until it hangs, and layers everything in the order you would put it on. The figure is only six points: shoulders, hips and ankles. A photo of you gives the same six, found on the device by the light version of MediaPipe Pose, so one piece of code dresses both. A photo with nobody in it, or someone sitting, is turned down with a reason.
+**The figure.** Each garment is drawn at an estimated length (a T-shirt is 71 cm, jeans 103 cm) on a body 180 cm tall, so a shirt and a coat are the right size next to each other. It finds the cloth in the picture, finds the fork in a pair of trousers and swings each leg in until it hangs, and layers everything in the order you would put it on. The figure is only six points: shoulders, hips and ankles. A photo of you gives the same six, found on the device by the light version of MediaPipe Pose, so one piece of code dresses both. A photo with nobody in it, or someone sitting, is turned down with a reason.
 
 **Video.** Film a rail and the app finds the moments where you stopped, keeps the sharpest frame of each, and merges repeats. In Claude, those stills are sent to find and tag each garment. The video itself never leaves the device. On a 13-second test clip with five pieces it kept exactly five frames.
 
@@ -210,7 +214,7 @@ The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 - It irons the light and dark of a crease, not the shape of the cloth. Creases come out softer, not always gone, and deep folds, bunched hems and a tucked-under sleeve stay as they are. Laying a piece flat still helps.
 - It was trained on drawn wrinkles. On very shiny or very busy fabric it can leave creases in, and a faint detail in the same color as the cloth, like white buttons on a white shirt, can soften. *Lightly ironed* or *As it was* brings it back.
 - The first photo downloads about 17 MB of model. After that it is quick.
-- The figure shows how pieces look together, not whether they fit. Clothes are flat pictures, so a coat photographed closed stays closed, and *My whole photo* looks like a paper doll.
+- The figure shows how pieces look together, not whether they fit. The preview reshapes flat photos around the shoulders, waist and hips. Opening a layer separates the two front panels. Closing it restores the original picture. Sleeves may miss your arms and your original clothes can show at the edges.
 - *Me* has been tried on one stock photo of two people, not on a range of people, mirror selfies or very loose clothes.
 - The app is tested in Safari's engine on every change, but not on a real iPhone.
 - Menswear basics only. No dresses, skirts or suits as a set.
