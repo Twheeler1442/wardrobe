@@ -32,5 +32,6 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright
       - if: matrix.engine == 'webkit'
-        run: playwright install --with-deps webkit
+        # the download stalls now and then, so give up on it early and try again
+        run: for n in 1 2 3; do timeout 240 playwright install --with-deps webkit && exit 0; done; exit 1
       - run: python3 test/${{ matrix.suite }}.py
