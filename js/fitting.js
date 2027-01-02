@@ -67,10 +67,10 @@ function mePanel() {
   const add = (label, cls) => `<label class="btn ${cls} filebtn">${icon('up')}${label}<input type="file" id="mephoto" accept="image/*"></label>`;
   if (!Me.ready) {
     return `<div class="mebox"><h2>See it on you</h2><p>Use a full-length photo of yourself: facing the camera, head to shoes, arms a little away from your sides.</p>
-    ${add('Add a photo of me', '')}<p class="small soft">${PRIVATE}</p><p id="memsg" class="note" role="status" hidden></p></div>`;
+    <div class="acts fit">${add('Add a photo of me', '')}${Camera.button()}</div><p class="small soft">${PRIVATE}</p><p id="memsg" class="note" role="status" hidden></p></div>`;
   }
   return `<div class="mebox"><div class="seg" role="group" aria-label="How to show you">${[['head', 'My head on the figure'], ['photo', 'My whole photo']].map(([k, l]) => `<button class="chip" data-do="mehow" data-v="${k}" aria-pressed="${Me.how === k}">${l}</button>`).join('')}</div>
-  <div class="row small"><label class="link filebtn">Change my photo<input type="file" id="mephoto" accept="image/*"></label><button class="link" data-do="meremove">Delete my photo</button></div>
+  <div class="row small"><label class="link filebtn">Change my photo<input type="file" id="mephoto" accept="image/*"></label>${Camera.can() ? '<button class="link" data-do="selfie">Take a new one</button>' : ''}<button class="link" data-do="meremove">Delete my photo</button></div>
   <p class="small soft">${PRIVATE}</p><p id="memsg" class="note" role="status" hidden></p></div>`;
 }
 
