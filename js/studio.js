@@ -188,5 +188,5 @@ function squaring(c) {
   /* p: how much wider the layer is than the garment on every side */
   return (im, p = 0) => { const W = w + ex * 2 + p * 2, o = make(W, im.height), g = o.getContext('2d'), m = mid + p, M = m + ex; g.imageSmoothingQuality = 'high'; for (let y = 0; y < im.height; y++) { const f = clamp(y - p, 0, h - 1) / s, i = Math.min(soft.length - 1, f | 0), j = Math.min(soft.length - 1, i + 1), t = f - i, l = soft[i][0] * (1 - t) + soft[j][0] * t, r = soft[i][1] * (1 - t) + soft[j][1] * t; g.drawImage(im, 0, y, m, 1, M - m * l, y, m * l, 1); g.drawImage(im, m, y, im.width - m, 1, M, y, (im.width - m) * r, 1); } return o; };
 }
-root.Studio = { render, locate, kindOf, warm, ironFor, get on() { return !dead; }, get ready() { return ready || dead; } };
+root.Studio = { ask: call, render, locate, kindOf, warm, ironFor, get on() { return !dead; }, get ready() { return ready || dead; } };
 })(self);

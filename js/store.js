@@ -29,6 +29,9 @@ async function fresh() { if (C.db || !canSave || dirty) return; try { const S = 
 /* photos nobody uses any more, left behind when the page closed mid-change. Only ones over a day old. */
 async function sweep(S) { try { const kept = await asides(), used = new Set([S, ...kept.map(a => a.S)].flatMap(x => x.items).flatMap(photosOf)), keys = await kv('readonly', s => s.getAllKeys()), old = Date.now() - 864e5; for (const k of keys) if (/^ph/.test(k) && !used.has(k) && parseInt(k.slice(2, 10), 36) < old) await kv('readwrite', s => s.delete(k)); } catch (e) { } }
 
+/* ---- you: a photo for the fitting room. Kept apart from the closet, on this device only, and never in a backup ---- */
+const me = { load: () => kv('readonly', s => s.get('me')), save: rec => kv('readwrite', s => s.put(rec, 'me')), remove: () => kv('readwrite', s => s.delete('me')) };
+
 let dirty = false, canSave = false, chain = Promise.resolve(), timer, retry, onError = () => { }, onState = () => { };
 async function load(kind) {
   if (kind === 'sample') { try { return JSON.parse(localStorage.getItem('loadout.sample')); } catch (e) { return null; } }
@@ -133,5 +136,5 @@ async function takeAside(at) {
   return one && one.S;
 }
 
-root.Store = { PICS, photosOf, fresh, connect, load, save, flush, addPhoto, photo, dropPhoto, peek, keep, raw, slim, backup, read: Vault.open, bringIn, asides, setAside, takeAside, where: () => C.db ? 'claude' : 'browser', set onMerge(f) { onMerge = f; }, set onError(f) { onError = f; }, set onState(f) { onState = f; } };
+root.Store = { me, PICS, photosOf, fresh, connect, load, save, flush, addPhoto, photo, dropPhoto, peek, keep, raw, slim, backup, read: Vault.open, bringIn, asides, setAside, takeAside, where: () => C.db ? 'claude' : 'browser', set onMerge(f) { onMerge = f; }, set onError(f) { onError = f; }, set onState(f) { onState = f; } };
 })(self);

@@ -36,12 +36,12 @@ async function findGaps() {
 }
 
 /* ---------- drawing ---------- */
-const paint = el => Art.fill(el, find);
-function nav() { $('#nav').innerHTML = Object.entries(V.TABS).map(([k, l]) => `<a href="#${k}"${k === A.tab ? ' aria-current="page"' : ''}>${V.icon(k)}${l}</a>`).join(''); $('#which').textContent = A.kind === 'sample' ? 'Sample closet' : 'My closet'; }
+const paint = el => { Art.fill(el, find); Fitting.paint(el); }, known = t => V.TABS[t] || t === 'fit';
+function nav() { $('#nav').innerHTML = Object.entries(V.TABS).map(([k, l]) => `<a href="#${k}"${k === (A.tab === 'fit' ? 'today' : A.tab) ? ' aria-current="page"' : ''}>${V.icon(k)}${l}</a>`).join(''); $('#which').textContent = A.kind === 'sample' ? 'Sample closet' : 'My closet'; }
 function head() { headEl.innerHTML = V.heads[A.tab](A); const r = headEl.querySelector('.scroll'), c = r && r.querySelector('[aria-pressed=true]'); if (c && c.offsetLeft + c.offsetWidth > r.offsetLeft + r.clientWidth - 40) r.scrollLeft = c.offsetLeft - r.offsetLeft - r.clientWidth / 2; }
 function body() { view.innerHTML = V[A.tab](A); paint(view); zip.classList.toggle('pull', A.tab === 'today' && A.looks.length > 1); if (A.tab === 'today') track(); }
 function draw() { nav(); head(); body(); }
-function go() { const t = location.hash.slice(1); A.tab = V.TABS[t] ? t : 'closet'; if (!$('#toast button')) $('#toast').classList.remove('on'); if (!A.S) return; if (A.tab === 'taste' && !A.pair) nextPair(); if (A.tab === 'today') think(); if (A.tab === 'pack' && !A.packed && A.kind === 'sample') runPack(false); draw(); scrollTo(0, 0); if (A.tab === 'gaps') findGaps(); }
+function go() { const t = location.hash.slice(1); A.tab = known(t) ? t : 'closet'; if (!$('#toast button')) $('#toast').classList.remove('on'); if (!A.S) return; if (A.tab === 'taste' && !A.pair) nextPair(); if (A.tab === 'today') think(); if (A.tab === 'pack' && !A.packed && A.kind === 'sample') runPack(false); draw(); scrollTo(0, 0); if (A.tab === 'gaps') findGaps(); }
 const pull = () => { zip.firstElementChild.style.left = [18, 50, 82][A.idx] + '%'; };
 function track() { pull(); const l = $('#looks'); if (!l) return; let raf; l.onscroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const i = Math.round(l.scrollLeft / l.clientWidth); if (i !== A.idx && A.looks[i]) { A.idx = i; A.ui.nope = false; redetail(); } }); }; l.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); show(A.idx + d); } }; }
 function redetail() { pull(); const d = $('#detail'); d.innerHTML = V.detail(A); paint(d); document.querySelectorAll('.dots button').forEach((b, i) => b.setAttribute('aria-current', i === A.idx)); }
@@ -213,7 +213,7 @@ document.addEventListener('change', e => { const t = e.target, d = t.dataset, nu
   if (t.id === 'sort') { A.ui.sort = t.value; regrid(); } if ((t.id === 'files' || t.id === 'cam') && t.files.length) intake(t.files); if ((t.id === 'vfile' || t.id === 'vcam') && t.files[0]) footage(t.files[0]); if (t.id === 'attach' && t.files[0]) attach(t.files[0]); if (t.id === 'labelpic' && t.files[0]) readLabel(t.files[0]); if (['lcam', 'lfile', 'lfile2'].includes(t.id) && t.files[0]) { laundryPhoto(t.files[0]); t.value = ''; }
   if (d.revtype && t.value) DO.revtype({ v: d.revtype, k: t.value });
   if (d.kind && t.value) DO.settype({ id: d.kind, v: t.value });
-  if (t.id === 'restore' && t.files[0]) DO.readFile(t.files[0]);
+  if (t.id === 'restore' && t.files[0]) DO.readFile(t.files[0]); if (t.id === 'mephoto' && t.files[0]) { DO.addMe(t.files[0]); t.value = ''; }
   if (d.retake && t.files[0]) (async () => { const k = +d.retake, g = R.list[k]; try { const n = await entry(await shrink(t.files[0]), { ...g, box: null, view: 'full', sure: { ...g.sure } }, false); const e = R.list[k] = { ...n, name: g.name, auto: g.auto, type: g.type, known: g.known, guess: g.guess, saved: g.saved, twin: g.twin }; rev(); if (g.saved) await repic(e, true); else if (!e.twin) await keep(e); rev(); } catch (x) { toast('That photo could not be opened'); } })();
   if (t.id === 'buyfile' && t.files[0]) (async () => { const box = $('#verdict'); box.innerHTML = '<p class="busy">Claude is looking at it</p>'; try { const g = (await AI.tag([await blobOf(await shrink(t.files[0]), 'image/jpeg', .88)])).find(x => !x.label); if (!g) { box.innerHTML = '<p>No clothes found in that picture.</p>'; return; } A.ui.buy = { type: g.type, color: g.color || '#888888', pattern: g.pattern }; await check({ ...A.ui.buy, name: g.name, color2: g.color2 }); } catch (x) { AI.off(x); box.innerHTML = '<p></p>'; box.firstChild.textContent = AI.why(x); } })();
   if (d.edit) { if (d.edit === 'price') upd({ price: +t.value || null }); else if (d.edit === 'f') upd({ f: +t.value }); else if (d.edit === 'warm') upd({ clo: +(E.TYPES[editing.type].clo * +t.value).toFixed(3) }); else if (d.edit === 'wash') upd({ wash: Math.round(num(t.value, 0, 99, E.washOf(editing))) }); else if (d.edit !== 'name' && !['type', 'color', 'pattern'].includes(d.edit)) upd({ [d.edit]: t.value.trim() || undefined }); else if (d.edit !== 'name' || t.value.trim()) upd({ [d.edit]: d.edit === 'name' ? t.value.trim() : t.value, ...(d.edit !== 'name' ? { sample: false } : {}) }); if (d.edit === 'type') { upd({ f: undefined, clo: undefined, wash: undefined }); } if (!['f', 'warm', 'wash'].includes(d.edit) && ['type', 'color', 'pattern', 'name'].includes(d.edit)) openSheet(V.item(A, editing)); refresh(); }
@@ -229,12 +229,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && A.
 Store.onError = () => toast('That did not save yet. It will keep trying.'); Store.onState = s => { A.saving = s; const b = $('#savestate'); if (b) b.innerHTML = V.savedText(A); };
 
 /* ---------- screens that live in their own files ---------- */
-const app = { A, find, today, clone, save, heal, think, draw, body, head, go, toast, openSheet, shut, undoable, rethink, paint };
-Object.assign(DO, Safety.actions(app));
+const app = { A, find, today, clone, save, heal, think, draw, body, head, go, toast, openSheet, shut, undoable, rethink, shrink, blobOf, DO, editing: () => editing };
+Object.assign(DO, Safety.actions(app), Fitting.actions(app));
+Fitting.gestures(DO);
 
 /* ---------- boot ---------- */
 async function boot(prev) {
-  let kind = 'mine'; try { kind = localStorage.getItem('loadout.open') || kind; } catch (e) { } A.tab = V.TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'closet';
+  let kind = 'mine'; try { kind = localStorage.getItem('loadout.open') || kind; } catch (e) { } A.tab = known(location.hash.slice(1)) ? location.hash.slice(1) : 'closet';
   if (!await open(kind)) return; if (prev && prev.ui) { Object.assign(A.ui, prev.ui); if (A.tab === 'today') think(); } go(); setTimeout(() => Store.slim().catch(() => { }), 8000); await AI.init(); if (AI.can.text || AI.can.calendar) { const f = document.activeElement; if (!f || f === document.body) head(); }
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const { q, note, changed, hold, ban, shift, find, group, sort, occ, hi, lo, rain, quick, buy } = A.ui; return { ui: { q: A.ui.draft ?? q, note, changed, hold, ban, shift, find, group, sort, occ, hi, lo, rain, quick, buy } }; }); if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
