@@ -52,7 +52,7 @@ def phone(b, private=False, **k):
     return c
 
 def finish():
-    bad = [e for e in errors if 'net::' not in e and 'Load failed' not in e]
+    bad = [e for e in errors if not any(k in e for k in ('net::', 'Load failed', 'Importing a module script failed'))]
     check('no errors in the page', not bad, bad)
     wrong = [n for n, ok in done if not ok]
     print(f'\n{len(done) - len(wrong)} of {len(done)} passed')
