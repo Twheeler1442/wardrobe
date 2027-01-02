@@ -146,7 +146,7 @@ function generate(items, ctx, opt = {}) {
   for (const it of items) { const p = prep(it, now); if (!p || ban.has(it.id)) continue; const held = hold[p.slot] === it.id; if (hold[p.slot] && hold[p.slot] !== 'none' && !held) continue; if (hold[p.slot] === 'none' || opt.only && p.slot === opt.only.slot && it.id !== opt.only.id) continue;
     if (!held && !opt.anyState && it.status && it.status !== 'clean') continue;
     if (!held && p.slot !== 'belt' && p.slot !== 'hat' && Math.abs(p.f - occ.t) > occ.tol) continue;
-    p.d = held ? 1 : dressFit(p, occ); if (ctx.noFresh) p.fresh = 1; P[p.slot].push(p); }
+    p.d = held && !opt.rate ? 1 : dressFit(p, occ); if (ctx.noFresh) p.fresh = 1; P[p.slot].push(p); }
   const must = k => hold[k] && hold[k] !== 'none' || opt.only && opt.only.slot === k, O = must('outer') ? P.outer : [null, ...P.outer], M = must('mid') ? P.mid : [null, ...P.mid];
   const size = () => O.length * M.length * P.top.length * P.bottom.length * P.shoes.length; let capped = false;
   while (size() > (opt.max || 400000)) { capped = true; const big = [O, M, P.top, P.bottom, P.shoes].sort((a, b) => b.length - a.length)[0]; let k = 0, v = 9; big.forEach((a, i) => { if (a && a.d * (.6 + .4 * a.fresh) < v) { v = a.d * (.6 + .4 * a.fresh); k = i; } }); big.splice(k, 1); }
@@ -175,6 +175,13 @@ function finish(l, P, oc, w) {
   if (l.hat) L.hat = P.hat.filter(h => h.type === 'beanie')[0]; else if ((oc.t < 2.05 && w.hi > 60) && P.hat.some(h => h.type === 'cap')) L.hat = P.hat.find(h => h.type === 'cap');
   const look = {}; for (const k of SLOTS) if (L[k]) look[k] = L[k].it;
   return { look, score: l.s, parts: l.p, phi: Array.from(phi(o, m, t, b, s)), key: l.v.map(a => a ? a.id : '-').join('|') };
+}
+/* Scores one outfit someone put together by hand. Nothing is ruled out: a poor match is a low score. */
+function rate(look, ctx, taste) {
+  const hold = Object.fromEntries(CORE.map(k => [k, look[k] ? look[k].id : 'none']));
+  if (!look.top || !look.bottom || !look.shoes) return null;
+  const r = generate(CORE.map(k => look[k]).filter(Boolean), ctx, { taste, hold, anyState: true, rate: true, floor: 0 }).looks[0];
+  return r ? { ...r, look: { ...look } } : null;
 }
 const idsOf = L => SLOTS.filter(k => L.look[k]).map(k => L.look[k].id);
 const overlap = (a, b) => CORE.filter(k => a.look[k] && b.look[k] && a.look[k].id === b.look[k].id).length / 5 + ((a.look.top.id === b.look.top.id) + (a.look.bottom.id === b.look.bottom.id)) * .12;
@@ -314,6 +321,6 @@ function readAsk(text, items = []) {
 }
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const E = { merge, TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, threeLooks, pickPair, reasons, wear, launder, soil, daily, loads, loadOf, byColors, washOf, partners, twinOf, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
+const E = { merge, TYPES, SLOTS, CORE, OCC, BAGS, GOOD, THIN, TEMPS, GRID, LIFE, FEATS, NAMES, Taste, oklch, dE, colorName, prep, need, warmth, comfort, weightsFor, style, phi, generate, rate, threeLooks, pickPair, reasons, wear, launder, soil, daily, loads, loadOf, byColors, washOf, partners, twinOf, pack, coverageSteps, candidateSteps, drain, readAsk, idsOf, iso, cap, clamp };
 if (typeof module !== 'undefined' && module.exports) module.exports = E; root.Engine = E;
 })(typeof self !== 'undefined' ? self : globalThis);

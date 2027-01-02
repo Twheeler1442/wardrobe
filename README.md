@@ -13,6 +13,7 @@ Runs in the browser on a phone or computer. Nothing to install, no account. It o
 **Why it is different**
 
 - **It irons the picture.** A small model trained for this app works out which light and dark is a crease and takes only that away. Stripes, logos, zips and the fade in your jeans stay. Slide between your photo and the result, and choose ironed, lightly ironed or as it was.
+- **You see it on.** Outfits hang on a mannequin at their real sizes, made from your own photos. Add one full-length photo and it is your head on the figure.
 - **It is still your photo.** Nothing is redrawn or invented, and your original is always kept.
 - **It all happens on your phone.** Cutting out and ironing need no upload, no account and no fee.
 - **It saves itself.** Pick ten photos at once and ten pieces are in your closet, named and sorted. Fix anything later.
@@ -21,18 +22,19 @@ Runs in the browser on a phone or computer. Nothing to install, no account. It o
 
 Claude does the jobs it is good at: naming what is in a photo, matching a laundry pile and reading plain-English requests. Without Claude, the app still works.
 
-[What it does](#what-it-does) · [Adding clothes](#adding-clothes) · [Run it](#run-it) · [How it works](#how-it-works) · [Your data](#your-data) · [Limits](#limits)
+[What it does](#what-it-does) · [Adding clothes](#adding-clothes) · [The fitting room](#the-fitting-room) · [Run it](#run-it) · [How it works](#how-it-works) · [Your data](#your-data) · [Limits](#limits)
 
 <br clear="right">
 
-![Your closet, a piece, outfits, laundry and packing on a phone](docs/screens.webp)
+![Your closet, a piece, an outfit on the mannequin, the fitting room and packing on a phone](docs/screens.webp)
 
 ## What it does
 
 | Screen | What happens |
 |---|---|
 | **Closet** | The front page: everything you own, by type, searchable. Add by photo, several at once, or by filming the rail. Each piece has a before and after slider, a wrinkle control, size, fabric, care, what it goes with, wears, cost per wear and where it is. |
-| **Outfits** | Scores every combination of clean clothes for the weather and occasion, then shows three looks: the best match, a different direction, and a wild card that tests your taste. Swap, hold or leave out any piece. Every score is broken down. |
+| **Outfits** | Scores every combination of clean clothes for the weather and occasion, then shows three looks on a figure: the best match, a different direction, and a wild card that tests your taste. Swap, hold or leave out any piece. Every score is broken down. |
+| **Fitting room** | Dress the mannequin, or yourself, one piece at a time. It scores what you build. Open it from your closet, an outfit or any piece. |
 | **Laundry** | Picking an outfit marks it dirty, with one tap to keep a piece out for another wear. A photo of a pile, basket or folded stack marks what is in it dirty or clean. The hamper is sorted into whites, darks, colors, gentle and dry cleaning, going by the care label first. |
 | **Taste** | Asks "which would you wear?", choosing the pair whose answer would teach it the most. Shows what it learned and how unsure it still is. |
 | **Pack** | Searches for a small set of clothes that covers every plan and workout without wearing anything past its wash limit. |
@@ -52,9 +54,27 @@ Added clothes before the iron existed? Your closet offers to iron them all at on
 
 No photo? Pick a type and color and you get a realistic stand-in.
 
+## The fitting room
+
+![Six outfits on mannequins: denim jacket and jeans, tucked-in shirt and chinos, cable knit, gym clothes, blazer and trousers, puffer and beanie](docs/fitting.webp)
+
+- **Change a piece** with the arrows, by swiping across the chest, legs or feet, or by tapping one in the rows below.
+- **Tuck in** and **Coat off** do what they say. A button-down with smart trousers tucks itself in.
+- **Dress me** brings the next good outfit for today's weather and occasion. **Wear this** records it and sends what needs washing to the hamper.
+- **Me** asks for one full-length photo: facing the camera, head to shoes, arms a little away from your sides. Then choose *My head on the figure*, or *My whole photo* with the clothes laid over it.
+
+Your photo stays on this device. It is never uploaded, it is left out of backups, and *Delete my photo* removes it.
+
 ## Run it
 
-**Just use it:** [open the app](https://twheeler1442.github.io/wardrobe/). On a phone, use *Add to Home Screen* and it opens like any other app.
+**Just use it:** [open the app](https://twheeler1442.github.io/wardrobe/).
+
+**On an iPhone or iPad, put it on your Home Screen before you add clothes.** The Home Screen app and Safari keep separate closets, and Safari can clear its copy if you do not open the page for a while.
+
+1. Open the link in Safari, tap **Share**, then **Add to Home Screen**.
+2. Open Loadout from the Home Screen and add your clothes there.
+
+Already added clothes in Safari? Tap **My closet**, **Save a backup**, then open the Home Screen app and choose **Restore from a backup**. On Android and computers the order does not matter.
 
 **Run your own copy:**
 
@@ -69,12 +89,14 @@ npm start        # then open http://localhost:8080
 **Test it:**
 
 ```
-npm test                       # outfit engine, outline and saving. No dependencies
+npm test                       # outfit engine, outline, backups. No dependencies
 pip install playwright
-python3 test/browser.py        # the real app in Chrome: uploads, ironing, two tabs, backup, no-model fallback
+python3 test/browser.py        # the real app: uploads, ironing, two tabs, no-model fallback
+python3 test/safety.py         # backups, restores, and what an iPhone does differently
+python3 test/fitting.py        # every garment hangs where it should, the fitting room, and Me
 ```
 
-Both run on every pull request.
+The browser tests use Chrome. To run them in WebKit, the engine inside Safari: `playwright install webkit`, then put `BROWSER=webkit` in front. Every pull request runs all of them in both.
 
 **Put it online:** there is no build step, so GitHub Pages serves it as is. Settings, Pages, Deploy from a branch, `main`, `/ (root)`.
 
@@ -119,13 +141,17 @@ These are simulated people. Real taste is messier.
 
 **Knowing what it is.** In Claude, Claude names each piece. Everywhere else, a tiny network guesses from the outline, inner edges and color. Tested on photos it had not seen, out of 3,775: right first time 78% of the time, in its top three 94%, and right 96% of the time when it is sure enough to file the piece without asking.
 
+**The figure.** Each garment is drawn at its real length (a T-shirt is 71 cm, jeans 103 cm) on a body 180 cm tall, so a shirt and a coat are the right size next to each other. It finds the cloth in the picture, finds the fork in a pair of trousers and swings each leg in until it hangs, and layers everything in the order you would put it on. The figure is only six points: shoulders, hips and ankles. A photo of you gives the same six, found on the device by the light version of MediaPipe Pose, so one piece of code dresses both. A photo with nobody in it, or someone sitting, is turned down with a reason.
+
 **Video.** Film a rail and the app finds the moments where you stopped, keeps the sharpest frame of each, and merges repeats. In Claude, those stills are sent to find and tag each garment. The video itself never leaves the device. On a 13-second test clip with five pieces it kept exactly five frames.
 
 ## Your data
 
 - **Your closet is separate from the sample.** Nothing you add ends up in this repo.
-- **Every change saves itself**, and keeps retrying if the connection drops. Two open tabs merge their changes instead of overwriting each other. You can also save the whole closet, photos included, to one backup file and restore it anywhere.
-- **On GitHub Pages or locally**, everything stays in your browser. Clearing site data deletes it, so keep a backup file. A forecast lookup sends the city and dates to Open-Meteo.
+- **Every change saves itself**, and keeps retrying if the connection drops. Two open tabs merge their changes instead of overwriting each other.
+- **A backup** is one file with every piece and photo in it. It is read back before it is offered to you, and if a photo could not be read it names the piece. The file is an ordinary zip, so you can rename it to `.zip` and look inside. Your closet reminds you after every 15 new pieces.
+- **Restoring** compares the file with what is here. It adds only what is missing, unless you choose to replace everything, and then the old closet is kept for 7 days under **My closet**.
+- **On GitHub Pages or locally**, everything stays in your browser. Clearing site data deletes it, so keep a backup file. Every site under the same address shares that storage, so on `yourname.github.io` your other projects' pages could read it too. If that matters to you, give this one its own domain. A forecast lookup sends the city and dates to Open-Meteo.
 - **In Claude**, your closet is saved to your own private storage. Photos, laundry photos, stills from videos and typed requests go to Claude when you use those features. The video itself does not.
 
 ## Layout
@@ -137,19 +163,25 @@ js/lens.worker.js  runs the outline model and the iron in the background
 js/cutout.js       outline clean-up, photo quality checks, and a fallback with no model
 js/video.js        picks sharp frames from a closet video
 js/claude.js       everything that talks to Claude or a weather service
-js/store.js        saving, backup and restore
+js/store.js        saving, and closets set aside
+js/vault.js        backup files: writing, checking, reading, comparing
+js/pictures.js     keeps cut-outs small, also where the browser cannot save WebP
+js/safety.js       the backup, restore and Home Screen screens
 js/art.js          garment pictures and tinting
+js/figure.js       hangs garments on the mannequin or on you
+js/body.js         finds your shoulders, hips and ankles in a photo
+js/fitting.js      the fitting room, and the figures on other screens
 js/views.js        markup        js/app.js   state and actions
 js/demo.js         the sample wardrobe
-ml/                the three models and the runner, with their licenses
+ml/                the four models and the runner, with their licenses
 tools/             trains the iron and the type guesser, makes the sample pictures, benchmark
-test/              engine, outline, saving and browser tests, run on every pull request
+test/              engine, outline, backup and browser tests, run on every pull request
 docs/              design notes and the pictures above
 ```
 
 The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 
-**Credits.** The sample clothes are real photos from the open [clothing dataset](https://github.com/alexeygrigorev/clothing-dataset) by Alexey Grigorev and contributors, put through this app's own studio. Names, prices and wear dates are made up. [img/SOURCES.json](img/SOURCES.json) lists which photo is which. The two belts are 3D renders. The outline model is [U2-Net-p](https://github.com/xuebinqin/U-2-Net) (Apache 2.0), run by [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT).
+**Credits.** The sample clothes are real photos from the open [clothing dataset](https://github.com/alexeygrigorev/clothing-dataset) by Alexey Grigorev and contributors, put through this app's own studio. Names, prices and wear dates are made up. [img/SOURCES.json](img/SOURCES.json) lists which photo is which. The two belts are 3D renders. The outline model is [U2-Net-p](https://github.com/xuebinqin/U-2-Net) (Apache 2.0), run by [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). The body finder is [MediaPipe Pose, light](https://github.com/google-ai-edge/mediapipe) (Apache 2.0), converted to ONNX at half precision.
 
 ## Limits
 
@@ -159,6 +191,9 @@ The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 - It irons the light and dark of a crease, not the shape of the cloth. Creases come out softer, not always gone, and deep folds, bunched hems and a tucked-under sleeve stay as they are. Laying a piece flat still helps.
 - It was trained on drawn wrinkles. On very shiny or very busy fabric it can leave creases in, and a faint detail in the same color as the cloth, like white buttons on a white shirt, can soften. *Lightly ironed* or *As it was* brings it back.
 - The first photo downloads about 17 MB of model. After that it is quick.
+- The figure shows how pieces look together, not whether they fit. Clothes are flat pictures, so a coat photographed closed stays closed, and *My whole photo* looks like a paper doll.
+- *Me* has been tried on one stock photo of two people, not on a range of people, mirror selfies or very loose clothes.
+- The app is tested in Safari's engine on every change, but not on a real iPhone.
 - Menswear basics only. No dresses, skirts or suits as a set.
 - Style rules are one opinion, written down. Taste learning is what bends them toward you.
 - Prices in the buy list are rough guesses.

@@ -43,14 +43,9 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .looks{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;max-width:1240px;margin:auto}.looks::-webkit-scrollbar{display:none}
 .looks>section{flex:0 0 100%;scroll-snap-align:start;padding:20px max(20px,4vw) 14px}
 .role{font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}.lining h1{margin-top:3px}
-.kit{display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1.08fr);height:min(108vw,560px);margin-top:8px;gap:2px}.kit>div{display:flex;gap:0;min-height:0;justify-content:center;align-items:stretch}
-.kit button{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;transition:transform .18s}.kit button:hover{transform:translateY(-3px)}.kit img{max-height:100%;width:100%;height:100%;object-fit:contain;filter:none}
-.kit .outer{flex:1.1}.kit .mid,.kit .top{flex:1}.kit .bottom{flex:.74}.kit .foot{flex:1.12;display:flex;flex-direction:column;min-height:0;gap:3%;padding-left:2%}.kit .shoes{flex:1.7}.kit .bits{flex:1;display:flex;min-height:0;gap:6%}.kit .bits>*{flex:1;max-width:50%}
-.kit .held::after{content:"Held";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#15180f;color:#fff;border-radius:3px;padding:2px 9px;font-size:13px;font-weight:600}
 .lining .hint{font-size:14px;text-align:center;padding-top:4px}
-.dots{display:flex;justify-content:center;gap:6px;padding:0 0 12px}.dots button{min-height:44px;padding:0 13px;font-weight:600;font-size:15px;opacity:.72;border-bottom:3px solid transparent}.dots button[aria-current=true]{opacity:1;border-color:var(--online)}
-@media(min-width:760px){.kit{height:min(60vw,600px)}.looks>section{padding-inline:max(28px,4vw)}}
-@media(min-width:900px){.looks .kit{display:flex;height:min(36vw,430px);gap:1%}.looks .kit>div{flex:1.06}.looks .kit>div+div{flex:1.3}}
+.dots{display:flex;justify-content:center;gap:6px;padding:0 0 12px}.dots button{min-height:44px;padding:0 13px;font-weight:600;font-size:15px;opacity:.86;border-bottom:3px solid transparent}.dots button[aria-current=true]{opacity:1;border-color:var(--online)}
+@media(min-width:760px){.looks>section{padding-inline:max(28px,4vw)}}
 
 .band{padding:26px max(16px,4vw)}.in{max-width:1240px;margin:auto}.band+.band{border-top:1px solid var(--rule)}.wash{background:var(--wash)}
 .two{display:grid;gap:28px}@media(min-width:760px){.two{grid-template-columns:1.1fr 1fr;gap:48px}}
@@ -69,7 +64,7 @@ input[type=range]{width:100%;accent-color:var(--lining);height:30px}
 .seg{display:flex;flex-wrap:wrap;gap:7px}.laundry{display:flex;align-items:center;gap:12px;background:var(--wash);padding:10px 14px;border-radius:6px;margin-top:14px}.laundry p{flex:1}
 
 /* taste */
-.duel{display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:1240px;margin:auto}.duel>button{padding:12px max(12px,2vw) 16px;display:grid;gap:4px;align-content:start}.duel>button+button{border-left:2px dashed var(--stitch)}.duel>button:hover{background:#ffffff1c}.duel h3{min-height:2.5em}.duel .kit{height:min(76vw,520px);margin:0 auto;width:100%;max-width:560px}.duel .kit span{display:flex;align-items:center;justify-content:center;min-height:0}.duel .kit .foot{justify-content:center}.duel .kit .shoes{flex:0 1 74%}.duel .kit .bits{display:none}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:1240px;margin:auto}.duel>button{padding:12px max(12px,2vw) 16px;display:grid;gap:4px;align-content:start}.duel>button+button{border-left:2px dashed var(--stitch)}.duel>button:hover{background:#ffffff1c}.duel h3{min-height:2.5em}
 .duel .go{justify-self:start;background:#15180f;color:#fff;border-radius:6px;padding:9px 18px;font-weight:640;margin-top:6px}
 .lean{display:grid;gap:3px;margin-top:16px}.lean div{display:grid;grid-template-columns:1fr 46% ;gap:12px;align-items:center;min-height:32px;font-size:15px}.lean .ax{position:relative;height:16px;background:linear-gradient(var(--rule),var(--rule)) 50% 0/1.5px 100% no-repeat}.lean .ax i{position:absolute;top:3px;height:10px;background:var(--good);border-radius:1px}.lean .ax u{position:absolute;top:7px;height:2px;background:var(--ink);opacity:.55}.lean .dim{color:var(--soft)}.lean .dim i{background:var(--nickel)}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 4px}.figs b{display:block;font-size:clamp(26px,7vw,40px);font-stretch:110%;font-weight:700;line-height:1.05;letter-spacing:-.02em}.figs span{font-size:14px;line-height:1.35;display:block;color:var(--soft);margin-top:4px}.lining .figs span{color:inherit}
@@ -135,3 +130,46 @@ article.rev{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.flags{dis
 .laundry.first{margin:0 0 16px}
 .how{margin-top:12px}.stack{display:grid;gap:10px;margin-top:20px;max-width:420px}
 @media(min-width:760px){.hello .acts{max-width:340px}}
+
+/* keeping it safe: the Home Screen step, backups, closets put away */
+.homefirst .lead{margin:14px 0 4px;max-width:34em;font-size:17px}.homefirst .how{margin:16px 0 22px;font-size:17px}.homefirst h1{font-size:clamp(30px,8vw,48px)}
+.how li svg.i{width:20px;height:20px;vertical-align:-4px}
+.acts.fit .btn{flex:1 1 auto;padding:0 16px}
+.figs.restoring{grid-template-columns:1fr 1fr;margin:0}
+.keptrow{flex-wrap:nowrap;padding:12px 0;border-top:1px solid var(--rule);margin-top:10px}.keptrow .btn{flex:none}
+
+/* ---------- figures ---------- */
+.fig{display:block;width:100%;opacity:0;transition:opacity .2s}
+.fig.on{opacity:1}
+.dressed{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:6px;align-items:center;height:min(124vw,560px);margin-top:8px}
+.dressed .fig{height:100%}
+.parts{display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%}
+.parts button{position:relative;flex:0 1 80px;min-height:0;display:flex;border-radius:6px}
+.parts img{width:100%;height:100%;object-fit:contain}
+.parts button:hover{background:#ffffff2b}
+.parts .held{box-shadow:inset 0 0 0 2.5px #15180f}
+.parts .held::after{content:"Held";position:absolute;left:0;bottom:0;background:#15180f;color:#fff;border-radius:0 5px 0 5px;padding:1px 7px;font-size:13px;font-weight:600}
+.under{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px max(20px,4vw) 8px;max-width:1240px;margin:auto}
+.under .hint{padding:0;text-align:left}
+.under .btn{flex:none}
+.duel .fig{height:min(100vw,460px)}
+@media(min-width:760px){.dressed{grid-template-columns:420px 96px;justify-content:center;gap:28px;height:600px}.parts button{flex-basis:92px}.under{justify-content:center}}
+
+/* the fitting room */
+#stage{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;padding-top:10px}
+#stage .fig{height:min(66vh,620px)}
+.ar{position:absolute;width:48px;height:48px;margin-top:-24px;border-radius:50%;background:#fbfcf8;color:#15180f;display:grid;place-items:center;box-shadow:0 2px 7px #0003}
+.ar.l{left:max(18px,4vw)}.ar.r{right:max(18px,4vw)}
+#fitfacts{padding:6px max(20px,4vw) 20px}
+#fitfacts .wearing{margin:4px 0 12px;font-size:17px;font-weight:600;line-height:1.35;text-wrap:pretty}
+.rack{margin-top:18px}.rack:first-child{margin-top:0}.rack .scroll{margin-top:6px}
+.thumb{position:relative;width:82px;height:88px;border-radius:8px;background:var(--wash);padding:6px;display:grid;place-items:center;font-size:14px;font-weight:560}
+.thumb img{width:100%;height:76px;object-fit:contain}
+.thumb[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--lining)}
+.thumb .dirty{position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--paper);display:grid;place-items:center}.thumb .dirty svg{width:17px;height:17px}
+.mebox{display:grid;gap:12px;padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--rule);justify-items:start}
+.mebox .row .link{display:inline-flex;align-items:center}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .thumb{background:#e9ebe3;color:#15180f}}:root[data-theme=dark] .thumb{background:#e9ebe3;color:#15180f}
+@media(min-width:860px){.fitroom{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);align-items:center}#fitfacts{padding-right:48px}}
+.lining .mebox{padding:22px max(20px,4vw) 0;margin:0;border:0}.lining .mebox .soft,.lining .mebox .note{color:inherit}
+a.btn{text-decoration:none}

@@ -35,6 +35,12 @@
 - **Picking an outfit makes it dirty** by default, since that is what most people mean. Coats, shoes, belts and hats count wears instead. One switch changes it to each piece's own wash count.
 - **Laundry photos are matched by eye.** Claude gets the pile plus numbered contact sheets of the closet, not just names. Sure matches are applied at once and can be flipped; unsure ones wait for a tap.
 - **Frames, not video, go to Claude.** Faster, cheaper and more private.
+- **A figure, not a pile.** Outfits used to be loose pictures, each scaled to fill its own box. A real length for each kind of garment puts them in proportion. The mannequin and a photo of you are both reduced to six points, so there is one way to dress either.
+- **Your head on the figure comes first, your whole photo second.** Flat clothes over a photo look like a paper doll. Realistic try-on needs a paid service and an upload, so it is left out.
+- **Your photo is kept apart from the closet.** It is not in backups, because a backup gets sent around.
+- **Restoring adds, replacing asks.** The old way swapped the whole closet for the file with a few seconds to undo. Now nothing already here changes unless you say so twice, and the old closet waits a week.
+- **A backup that is missing something says so.** It used to skip photos it could not read and call the file ready.
+- **Two JPEGs where there is no WebP.** Safari hands back a PNG five times the size without a word. Color in one JPEG and the edge in another, in a single file, is close to WebP.
 - **Look.** A flight jacket: sage shell, nickel zipper, orange lining. The zipper pull marks which of the three looks you are on.
 
 ## Next
