@@ -36,7 +36,7 @@ async function findGaps() {
 }
 
 /* ---------- drawing ---------- */
-const paint = el => { Art.fill(el, find); Fitting.paint(el); }, known = t => V.TABS[t] || t === 'fit';
+const paint = el => { Art.fill(el, find); Fitting.paint(el); Guide.fill(el, A); }, known = t => V.TABS[t] || t === 'fit';
 function nav() { $('#nav').innerHTML = Object.entries(V.TABS).map(([k, l]) => `<a href="#${k}"${k === (A.tab === 'fit' ? 'today' : A.tab) ? ' aria-current="page"' : ''}>${V.icon(k)}${l}</a>`).join(''); $('#which').textContent = A.kind === 'sample' ? 'Sample closet' : 'My closet'; }
 function head() { headEl.innerHTML = V.heads[A.tab](A); const r = headEl.querySelector('.scroll'), c = r && r.querySelector('[aria-pressed=true]'); if (c && c.offsetLeft + c.offsetWidth > r.offsetLeft + r.clientWidth - 40) r.scrollLeft = c.offsetLeft - r.offsetLeft - r.clientWidth / 2; }
 function body() { view.innerHTML = V[A.tab](A); paint(view); zip.classList.toggle('pull', A.tab === 'today' && A.looks.length > 1); if (A.tab === 'today') track(); }
@@ -223,14 +223,14 @@ document.addEventListener('change', e => { const t = e.target, d = t.dataset, nu
   if (d.check) { A.S.checked = { ...A.S.checked, [d.check]: t.checked }; save(); } if (d.life) { A.S.life[d.life] = +t.value; save(); clearTimeout(check.t); check.t = setTimeout(findGaps, 500); } if (d.rev && ['type', 'color', 'pattern'].includes(d.rev)) { const g = R.list[+t.closest('.rev').dataset.n]; g.twin = E.twinOf(A.S.items, g); rev(); } });
 document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.open; if (k !== undefined && R && R.list[+k]) R.list[+k].open = e.target.open; }, true);
 for (const k of ['dragover', 'dragleave', 'drop']) document.addEventListener(k, e => { const z = e.target.closest && e.target.closest('#drop'); if (k !== 'dragleave') e.preventDefault(); if (z) z.classList.toggle('over', k === 'dragover'); if (k === 'drop' && dlg.open && (z || $('#files')) && e.dataTransfer.files.length) { const f = [...e.dataTransfer.files], v = f.find(x => /^video\//.test(x.type)); v ? footage(v) : intake(f); } });
-dlg.addEventListener('close', () => { if (R) { R.halt = true; const n = R.list.filter(g => g.saved).length, bad = R.list.filter(g => g.failed && !g.saved).length; if (bad) toast(`${bad} did not save. Add ${bad === 1 ? 'it' : 'them'} again when you are online.`); else if (n) toast(`${n} ${n === 1 ? 'piece' : 'pieces'} in your closet`); if (A.tab === 'today') rethink(); } if (P) { P = null; draw(); } R = null; A.ui.editing = false; }); addEventListener('hashchange', go); addEventListener('resize', () => { const l = $('#looks'); if (l) l.scrollLeft = A.idx * l.clientWidth; }); document.addEventListener('visibilitychange', () => { if (document.hidden && A.S) Store.flush(A.kind, A.S); });
+dlg.addEventListener('close', () => { Guide.close(); if (R) { R.halt = true; const n = R.list.filter(g => g.saved).length, bad = R.list.filter(g => g.failed && !g.saved).length; if (bad) toast(`${bad} did not save. Add ${bad === 1 ? 'it' : 'them'} again when you are online.`); else if (n) toast(`${n} ${n === 1 ? 'piece' : 'pieces'} in your closet`); if (A.tab === 'today') rethink(); } if (P) { P = null; draw(); } R = null; A.ui.editing = false; }); addEventListener('hashchange', go); addEventListener('resize', () => { const l = $('#looks'); if (l) l.scrollLeft = A.idx * l.clientWidth; }); document.addEventListener('visibilitychange', () => { if (document.hidden && A.S) Store.flush(A.kind, A.S); });
 Store.onMerge = S => { if (A.kind !== 'mine') return; A.S = heal(S); A.gap = null; if (editing && editing.id) editing = A.item(editing.id) || editing; if (A.tab === 'today') think(); nav(); head(); body(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && A.kind === 'mine') Store.fresh(); });
 Store.onError = () => toast('That did not save yet. It will keep trying.'); Store.onState = s => { A.saving = s; const b = $('#savestate'); if (b) b.innerHTML = V.savedText(A); };
 
 /* ---------- screens that live in their own files ---------- */
 const app = { A, find, today, clone, save, heal, think, draw, body, head, go, toast, openSheet, shut, undoable, rethink, shrink, blobOf, DO, editing: () => editing };
-Object.assign(DO, Safety.actions(app), Fitting.actions(app));
+Object.assign(DO, Safety.actions(app), Fitting.actions(app), Camera.actions(app), Guide.actions(app));
 Fitting.gestures(DO);
 
 /* ---------- boot ---------- */

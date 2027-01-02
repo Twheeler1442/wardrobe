@@ -35,9 +35,9 @@ Claude does the jobs it is good at: naming what is in a photo, matching a laundr
 | **Closet** | The front page: everything you own, by type, searchable. Add by photo, several at once, or by filming the rail. Each piece has a before and after slider, a wrinkle control, size, fabric, care, what it goes with, wears, cost per wear and where it is. |
 | **Outfits** | Scores every combination of clean clothes for the weather and occasion, then shows three looks on a figure: the best match, a different direction, and a wild card that tests your taste. Swap, hold or leave out any piece. Every score is broken down. |
 | **Fitting room** | Dress the mannequin, or yourself, one piece at a time. It scores what you build. Open it from your closet, an outfit or any piece. |
-| **Laundry** | Picking an outfit marks it dirty, with one tap to keep a piece out for another wear. A photo of a pile, basket or folded stack marks what is in it dirty or clean. The hamper is sorted into whites, darks, colors, gentle and dry cleaning, going by the care label first. |
+| **Laundry** | Picking an outfit marks it dirty, with one tap to keep a piece out for another wear. A photo of a pile, basket or folded stack marks what is in it dirty or clean. The hamper is sorted into whites, darks, colors, gentle and dry cleaning, going by the care label first. Then it shows you how to fold what came out of the dryer. |
 | **Taste** | Asks "which would you wear?", choosing the pair whose answer would teach it the most. Shows what it learned and how unsure it still is. |
-| **Pack** | Searches for a small set of clothes that covers every plan and workout without wearing anything past its wash limit. |
+| **Pack** | Searches for a small set of clothes that covers every plan and workout without wearing anything past its wash limit. Then it shows the bag, layer by layer: what goes in first, where, and whether to roll it or fold it. |
 | **Gaps** | Maps good outfits across 25 situations, tries on possible buys against everything you own, and answers "should I buy this?" |
 
 ## Adding clothes
@@ -63,7 +63,17 @@ No photo? Pick a type and color and you get a realistic stand-in.
 - **Dress me** brings the next good outfit for today's weather and occasion. **Wear this** records it and sends what needs washing to the hamper.
 - **Me** asks for one full-length photo: facing the camera, head to shoes, arms a little away from your sides. Then choose *My head on the figure*, or *My whole photo* with the clothes laid over it.
 
+**Nobody to take it?** Tap **Take one now**. Prop the phone up and step back. It tells you when it can see all of you, counts down and takes the picture by itself.
+
 Your photo stays on this device. It is never uploaded, it is left out of backups, and *Delete my photo* removes it.
+
+## Folding and packing
+
+![A shirt being folded step by step, the finished fold, and a suitcase with shoes, rolls and folded shirts in layers](docs/folding.webp)
+
+**Folding.** Open any piece and tap **How to fold it**, or tap **Show me how** in Laundry. Your own picture of the garment gets folded on screen, one step at a time, with the finished size in inches. There is a way for a drawer, a way for a bag, and a ranger roll for tees and joggers. Shoes, belts and caps get storage advice instead.
+
+**Packing.** Under your trip, **Pack it in this order** draws the open bag one layer at a time with your clothes in it. Shoes and heavy rolls go by the wheels, light rolls fill the gaps, folded shirts lie on top, and the wash bag goes in last. The checklist is in the same order. Tap **See it on** beside any day to see that outfit on the figure.
 
 ## Run it
 
@@ -94,6 +104,7 @@ pip install playwright
 python3 test/browser.py        # the real app: uploads, ironing, two tabs, no-model fallback
 python3 test/safety.py         # backups, restores, and what an iPhone does differently
 python3 test/fitting.py        # every garment hangs where it should, the fitting room, and Me
+python3 test/folding.py        # folding, packing and the hands-free photo
 ```
 
 The browser tests use Chrome. To run them in WebKit, the engine inside Safari: `playwright install webkit`, then put `BROWSER=webkit` in front. Every pull request runs all of them in both.
@@ -131,6 +142,10 @@ These are simulated people. Real taste is messier.
 
 **Packing.** Beam search over a shortlist of good looks per plan, minimizing liters. On a five-day test trip with two workouts it packs 19 pieces and 30 liters, against 24 pieces and 47 liters for taking the top look for each plan.
 
+**Folding.** A garment is measured from its picture: where the collar is, how wide the body is without its sleeves, how far the sleeves reach. It then becomes a stack of flat layers, and each fold picks up what is past a line and turns it over, the way paper works. If a sleeve would stick out, another fold brings it back. Knits and denim are rolled; linen, woven cotton and tailoring are folded once and laid on top.
+
+**The bag.** Each piece gets a finished size from its type and volume. Shoes, then heavy rolls, then light ones are placed as near the wheels as they fit, one layer after another. What you need last goes in deepest.
+
 **Gaps.** Counts every good outfit in 5 occasions by 5 temperatures, then recounts with each candidate added. Filling an empty situation is worth more than the thousandth outfit in a full one.
 
 **Cutting it out.** Everything runs on the device; no photo is uploaded for this. U2-Net-p, a 3 MB outline model, looks at the whole photo and then again up close. Color clusters and edges then correct it in both directions: a cuff it lost track of is found again by its color, and floor showing between a sleeve and the body is taken out. A guided filter fits the outline to the real edge of the fabric.
@@ -162,6 +177,10 @@ js/studio.js       phone photo to studio shot, and the garment-type guess
 js/lens.worker.js  runs the outline model and the iron in the background
 js/cutout.js       outline clean-up, photo quality checks, and a fallback with no model
 js/video.js        picks sharp frames from a closet video
+js/fold.js         how each garment folds, and what goes where in the bag. Pure functions, no DOM
+js/foldshow.js     draws the folding and the bag
+js/guide.js        the folding and packing screens
+js/camera.js       the hands-free photo of you
 js/claude.js       everything that talks to Claude or a weather service
 js/store.js        saving, and closets set aside
 js/vault.js        backup files: writing, checking, reading, comparing
@@ -195,5 +214,7 @@ The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 - *Me* has been tried on one stock photo of two people, not on a range of people, mirror selfies or very loose clothes.
 - The app is tested in Safari's engine on every change, but not on a real iPhone.
 - Menswear basics only. No dresses, skirts or suits as a set.
+- Folding works from a flat picture, so it cannot show tucking one shoulder of a blazer inside the other. The words cover that part.
+- Finished sizes and the bag layers are estimates from the type of garment. Your real pile will differ a little.
 - Style rules are one opinion, written down. Taste learning is what bends them toward you.
 - Prices in the buy list are rough guesses.

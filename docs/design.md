@@ -34,6 +34,10 @@
 - **Save first, ask later.** A found piece goes straight in the closet. Without a sure type it waits there, out of the outfits, until one tap names it. Nothing is lost by closing the page.
 - **Picking an outfit makes it dirty** by default, since that is what most people mean. Coats, shoes, belts and hats count wears instead. One switch changes it to each piece's own wash count.
 - **Laundry photos are matched by eye.** Claude gets the pile plus numbered contact sheets of the closet, not just names. Sure matches are applied at once and can be flipped; unsure ones wait for a tap.
+- **Fold the person's own picture.** A set of stock diagrams would be quicker to make, but would not know that your sleeves are long or your hoodie is wide. Working the folds out from the picture handles any garment of a known type, and gives a real finished size.
+- **Folding is kept apart from drawing.** `fold.js` has no canvas in it, so every method for every type is tested in Node.
+- **The checklist is the packing order.** Two lists, one of what to bring and one of how to pack it, would mean ticking things twice.
+- **The camera takes the picture, not the person.** A full-length photo of yourself needs someone else or a timer. The body finder is already on the phone, so it can say when to stop backing up.
 - **Frames, not video, go to Claude.** Faster, cheaper and more private.
 - **A figure, not a pile.** Outfits used to be loose pictures, each scaled to fill its own box. A real length for each kind of garment puts them in proportion. The mannequin and a photo of you are both reduced to six points, so there is one way to dress either.
 - **Your head on the figure comes first, your whole photo second.** Flat clothes over a photo look like a paper doll. Realistic try-on needs a paid service and an upload, so it is left out.
