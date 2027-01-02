@@ -120,12 +120,15 @@ async function backup(S, onStep) {
   if (!await Vault.check(made.blob)) throw new Error('the file did not read back');
   return made;
 }
+/* Safari keeps a piece of a chosen file as a pointer to that file, and loses it once the file is let go.
+   So each photo is copied out first. */
+const loose = async part => new Blob([await part.arrayBuffer()], { type: part.type });
 /* copies pieces out of a backup, with their photos, under new photo names so nothing here is overwritten */
 async function bringIn(file, items, onStep = () => { }) {
   const ids = [...new Set(items.flatMap(photosOf))].filter(id => file.photo(id)), names = new Map();
   let n = 0;
   try {
-    for (const id of ids) { names.set(id, await addPhoto(await file.photo(id))); onStep(++n, ids.length); }
+    for (const id of ids) { names.set(id, await addPhoto(await loose(await file.photo(id)))); onStep(++n, ids.length); }
   } catch (e) {
     for (const id of names.values()) dropPhoto(id);
     throw e;

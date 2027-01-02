@@ -40,7 +40,7 @@ PERSON = """async () => { const c = document.createElement('canvas'); c.width = 
 RED_HEAD = "() => { const c = document.querySelector('#stage canvas'), g = c.getContext('2d'), d = g.getImageData(c.width / 2 - 5, c.height * .17, 10, 10).data; return d[0] > 150 && d[1] < 90 && d[3] > 200; }"
 
 with sync_playwright() as p:
-    b = launch(p); c = phone(b, accept_downloads=True); d = c.new_page(); d.goto(URL); ready(d)
+    b = launch(p); c = phone(b, accept_downloads=True); d = c.new_page(); said = []; d.on('console', lambda m: said.append(m.text[:300]) if m.type in ('warning', 'error') else None); d.goto(URL); ready(d)
     SLOT = d.evaluate("Object.fromEntries(Object.entries(Engine.TYPES).map(([k, t]) => [k, t.slot]))")
     for what, L in (('sample pieces', SAMPLES), ('stand-in pictures', STANDINS)):
         f = d.evaluate(f"async () => ({HANG})({L})"); bad = wrong(f)
@@ -87,8 +87,8 @@ with sync_playwright() as p:
 
     d.locator('[data-do=who][data-v=me]').click(); d.wait_for_timeout(500)
     check('Me asks for a photo first, above the figure', d.evaluate("document.querySelector('.mebox').getBoundingClientRect().top < document.querySelector('#stage').getBoundingClientRect().top") and 'stays on this device' in d.inner_text('.mebox'))
-    d.set_input_files('#mephoto', f'{ROOT}/img/shots/g-far.webp'); d.wait_for_function("() => /whole person|standing|upright|did not load/.test(document.querySelector('#memsg').textContent)", timeout=120000)
-    check('the real body finder runs, and turns down a photo with nobody in it', 'did not load' not in d.inner_text('#memsg'), d.inner_text('#memsg'))
+    d.set_input_files('#mephoto', f'{ROOT}/img/shots/g-far.webp'); d.wait_for_function("() => /whole person|standing|upright|did not load|could not be used/.test(document.querySelector('#memsg').textContent)", timeout=120000)
+    check('the real body finder runs, and turns down a photo with nobody in it', 'not' in d.inner_text('#memsg') and 'load' not in d.inner_text('#memsg') and 'used' not in d.inner_text('#memsg'), [d.inner_text('#memsg'), said])
     import base64; photo = {'name': 'me.jpg', 'mimeType': 'image/jpeg', 'buffer': base64.b64decode(d.evaluate(PERSON))}; d.evaluate(STAND_IN)
     d.evaluate("window.hidden = true"); d.set_input_files('#mephoto', files=photo); d.wait_for_timeout(900); check('a photo that hides the feet is turned down', 'head to shoes' in d.inner_text('#memsg') and d.evaluate("Store.me.load()") is None)
     d.evaluate("window.hidden = false"); d.set_input_files('#mephoto', files=photo); d.wait_for_selector('[data-do=mehow]', timeout=20000); drawn(d)

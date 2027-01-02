@@ -179,6 +179,7 @@ function actions(app) {
       memo.set({ me: true, how: Me.how });
       app.draw();
     } catch (e) {
+      console.warn('Loadout: the photo of you was not used.', e);
       tell(/model|slow|json|wasm/.test(String(e && e.message)) ? 'The part that finds you did not load. Check your connection and try again.' : 'That photo could not be used. Save it as a JPEG and try again.');
     }
   }
