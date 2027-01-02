@@ -44,7 +44,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .looks>section{flex:0 0 100%;scroll-snap-align:start;padding:20px max(20px,4vw) 14px}
 .role{font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}.lining h1{margin-top:3px}
 .lining .hint{font-size:14px;text-align:center;padding-top:4px}
-.dots{display:flex;justify-content:center;gap:6px;padding:0 0 12px}.dots button{min-height:44px;padding:0 13px;font-weight:600;font-size:15px;opacity:.72;border-bottom:3px solid transparent}.dots button[aria-current=true]{opacity:1;border-color:var(--online)}
+.dots{display:flex;justify-content:center;gap:6px;padding:0 0 12px}.dots button{min-height:44px;padding:0 13px;font-weight:600;font-size:15px;opacity:.86;border-bottom:3px solid transparent}.dots button[aria-current=true]{opacity:1;border-color:var(--online)}
 @media(min-width:760px){.looks>section{padding-inline:max(28px,4vw)}}
 
 .band{padding:26px max(16px,4vw)}.in{max-width:1240px;margin:auto}.band+.band{border-top:1px solid var(--rule)}.wash{background:var(--wash)}

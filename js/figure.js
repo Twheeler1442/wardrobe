@@ -145,19 +145,31 @@ function hangTop(im, M, type) {
 /* Tucked in: take away the body of the shirt below the waist, and leave long sleeves that hang beside it.
    half is how far the trousers reach either side of the middle, in pixels. */
 const SHORT_SLEEVED = new Set(['tee', 'polo', 'tank']);
+/* the stretches of cloth in a row that are not the body. A sleeve lying against the body is one piece with it, so
+   there only the part the trousers cover counts as body. */
+function sleevesIn(M, y, centre, half) {
+  const out = [];
+  for (let x = 0; x < M.w; x++) {
+    if (!M.on(x, y)) continue;
+    const l = x;
+    while (x < M.w - 1 && M.on(x + 1, y)) x++;
+    if (x < centre - 3 || l > centre + 3) { out.push([l, x]); continue; }
+    if (centre - l > half * 1.35) out.push([l, Math.round(centre - half)]);
+    if (x - centre > half * 1.35) out.push([Math.round(centre + half), x]);
+  }
+  return out;
+}
 function tucked(p, cut, half, type) {
   const { M } = p, c = make(M.w, M.h), g = c.getContext('2d'), centre = Math.round(p.cx), from = Math.max(0, Math.round(p.from + cut));
   g.drawImage(p.c, 0, 0);
   if (SHORT_SLEEVED.has(type)) { g.clearRect(0, from, M.w, M.h); return { ...p, c }; }
+  /* row by row, keep only cloth that carries on from a sleeve above it */
+  let sleeves = sleevesIn(M, Math.max(0, from - 1), centre, half);
   for (let y = from; y < M.h; y++) {
-    let l = centre, r = centre;
-    while (l > 0 && M.on(l - 1, y)) l--;
-    while (r < M.w - 1 && M.on(r + 1, y)) r++;
-    /* a sleeve lying against the body is one piece with it here: take only the part the trousers cover */
-    const merged = half * 1.35;
-    if (centre - l > merged) l = centre - half;
-    if (r - centre > merged) r = centre + half;
-    g.clearRect(l - 3, y, r - l + 7, 1);
+    const now = sleevesIn(M, y, centre, half).filter(([l, r]) => sleeves.some(s => l <= s[1] && r >= s[0]));
+    let x = 0;
+    for (const [l, r] of [...now, [M.w, M.w]]) { g.clearRect(x, y, l - x, 1); x = r + 1; }
+    sleeves = now;
   }
   return { ...p, c };
 }
@@ -298,7 +310,7 @@ async function dress(g, P, look, opt = {}) {
   /* photographed with the sleeves folded behind, a coat comes out too narrow for the shoulders it goes on */
   const fill = (item, p) => ['tank', 'vest'].includes(item.type) ? 1 : clamp(41 / Math.max(1, LENGTH[item.type] * p.shoulders * .82), 1, 1.4);
 
-  /* under: what is worn on top of this. Then only the collar and a little of the tail may show. */
+  /* under: what is worn on top of this. Then only the collar may show, and a little of the tail unless it is tucked. */
   async function upper(item, { lift = 0, tuck, under } = {}) {
     let p = await prepare(item);
     const sy = LENGTH[item.type] * cm / Math.max(1, p.M.bottom - p.from), sx = sy * .82 * wide * fill(item, p), where = above(S, 6.3 + lift);
@@ -311,7 +323,7 @@ async function dress(g, P, look, opt = {}) {
     g.rotate(lean);
     g.beginPath();
     g.ellipse(0, 1.5 * cm, 6.6 * w, 5.6 * cm, 0, 0, 7);
-    g.roundRect(-15 * w, 40 * cm, 30 * w, tail - 40 * cm, 2.2 * cm);
+    if (!opt.tuck) g.roundRect(-15 * w, 40 * cm, 30 * w, tail - 40 * cm, 2.2 * cm);
     g.clip();
     g.rotate(-lean);
     g.translate(-where.x, -where.y);

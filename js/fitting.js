@@ -12,7 +12,7 @@ const slotOf = i => E.TYPES[i.type].slot;
 const usable = i => E.TYPES[i.type] && i.status !== 'new';
 const dressLevel = i => i.f ?? E.TYPES[i.type].f;
 /* a button-down or polo with smart trousers is worn tucked in */
-const neat = L => Figure.canTuck(L) && ['oxford', 'polo'].includes(L.top.type) && dressLevel(L.bottom) >= 3 && !E.TYPES[L.bottom.type].short;
+const neat = L => !!(L.top && L.bottom) && ['oxford', 'polo'].includes(L.top.type) && dressLevel(L.bottom) >= 3 && !E.TYPES[L.bottom.type].short;
 const namesIn = L => ORDER.map(k => L[k]).filter(Boolean).map(i => i.name);
 
 /* ---------- you, once you have added a photo ---------- */
@@ -151,7 +151,7 @@ function actions(app) {
     paint(stage);
   }
   function put(slot, id) {
-    const was = lookOf(A), auto = Figure.canTuck(was) && A.fit.tuck === neat(was);
+    const was = lookOf(A), auto = A.fit.tuck === neat(was);
     A.fit.ids = { ...A.fit.ids, [slot]: id || undefined };
     if (slot === 'outer') A.fit.coatOff = false;
     /* until you decide, tucking in follows the clothes */
