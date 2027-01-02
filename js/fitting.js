@@ -82,16 +82,17 @@ function needMore() {
 /* the score line and the buttons, redrawn on every change */
 function facts(A, L) {
   const c = A.ctx(), r = E.rate(L, c, A.S.taste), where = `${E.OCC[c.occ].label.toLowerCase()} at ${c.lo} to ${c.hi}°F`;
+  const front = (slot, closed) => `<button class="btn line" data-do="fitfront" data-slot="${slot}">${closed ? 'Open' : 'Close'} ${esc(E.TYPES[L[slot].type].label.toLowerCase())}</button>`;
   return `<div class="role"><span>${r ? `For ${esc(where)}` : 'Pick a top, bottoms and shoes'}</span><span class="num">${r ? `${Math.round(r.score * 100)} out of 100` : ''}</span></div>
   <p class="wearing">${esc(namesIn(L).join(', '))}</p>
-  <div class="acts"><button class="btn" data-do="fitnext">Dress me</button><button class="btn line" data-do="fitwear"${r ? '' : ' disabled'}>Wear this</button>${Figure.canTuck(L) ? `<button class="btn line" data-do="fittuck" aria-pressed="${!!A.fit.tuck}">${A.fit.tuck ? 'Untuck' : 'Tuck in'}</button>` : ''}${L.outer ? `<button class="btn line" data-do="fitcoat" aria-pressed="${!!A.fit.coatOff}">${A.fit.coatOff ? 'Coat on' : 'Coat off'}</button>` : ''}</div>`;
+  <div class="acts"><button class="btn" data-do="fitnext">Dress me</button><button class="btn line" data-do="fitwear"${r ? '' : ' disabled'}>Wear this</button>${Figure.canTuck(L) ? `<button class="btn line" data-do="fittuck" aria-pressed="${!!A.fit.tuck}">${A.fit.tuck ? 'Untuck' : 'Tuck in'}</button>` : ''}${L.top && Figure.opens(L.mid) ? front('mid', A.fit.midClosed) : ''}${L.outer && !A.fit.coatOff && (L.mid || L.top) ? front('outer', A.fit.closed) : ''}${L.outer ? `<button class="btn line" data-do="fitcoat" aria-pressed="${!!A.fit.coatOff}">${A.fit.coatOff ? 'Coat on' : 'Coat off'}</button>` : ''}</div>`;
 }
 function room(A) {
   if (!canDress(A)) return needMore();
   const L = lookOf(A);
   /* with no photo yet, asking for one comes first. After that, its settings sit below the figure. */
   const ask = Me.on && !Me.ready;
-  return `<div class="lining">${ask ? `<div class="in">${mePanel()}</div>` : ''}<div class="in fitroom"><div id="stage">${figure('room', L, { room: true, tuck: A.fit.tuck, coatOff: A.fit.coatOff })}${arrows()}</div><div id="fitfacts">${facts(A, L)}</div></div></div>
+  return `<div class="lining">${ask ? `<div class="in">${mePanel()}</div>` : ''}<div class="in fitroom"><div id="stage">${figure('room', L, { room: true, tuck: A.fit.tuck, coatOff: A.fit.coatOff, closed: A.fit.closed, midClosed: A.fit.midClosed })}${arrows()}</div><div id="fitfacts">${facts(A, L)}</div></div></div>
   <div class="band"><div class="in">${Me.on && !ask ? mePanel() : ''}<div id="racks">${rows(A, L)}</div></div></div>`;
 }
 
@@ -144,7 +145,7 @@ function actions(app) {
   function show() {
     const L = lookOf(A), stage = $('#stage');
     if (!stage) return;
-    shown.set('room', { L, opt: { room: true, tuck: A.fit.tuck, coatOff: A.fit.coatOff } });
+    shown.set('room', { L, opt: { room: true, tuck: A.fit.tuck, coatOff: A.fit.coatOff, closed: A.fit.closed, midClosed: A.fit.midClosed } });
     stage.querySelector('canvas').setAttribute('aria-label', `A figure wearing ${namesIn(L).join(', ')}`);
     $('#fitfacts').innerHTML = facts(A, L);
     for (const b of document.querySelectorAll('#racks .thumb')) b.setAttribute('aria-pressed', (A.fit.ids[b.dataset.slot] || '') === b.dataset.id);
@@ -153,7 +154,8 @@ function actions(app) {
   function put(slot, id) {
     const was = lookOf(A), auto = A.fit.tuck === neat(was);
     A.fit.ids = { ...A.fit.ids, [slot]: id || undefined };
-    if (slot === 'outer') A.fit.coatOff = false;
+    if (slot === 'outer') A.fit.coatOff = A.fit.closed = false;
+    if (slot === 'mid') A.fit.midClosed = false;
     /* until you decide, tucking in follows the clothes */
     if (auto) A.fit.tuck = neat(lookOf(A));
     show();
@@ -194,6 +196,11 @@ function actions(app) {
     fitput(d) { put(d.slot, d.id); },
     fitstep(d) { step(d.slot, +d.v); },
     fittuck() { A.fit.tuck = !A.fit.tuck; show(); },
+    fitfront(d) {
+      const key = d.slot === 'mid' ? 'midClosed' : 'closed';
+      A.fit[key] = !A.fit[key];
+      show();
+    },
     fitcoat() { A.fit.coatOff = !A.fit.coatOff; show(); },
     fitnext() {
       const r = E.threeLooks(A.S.items, A.ctx(), { taste: A.S.taste, seen: new Set(A.fit.seen) }), L = r.picks[0];
@@ -201,7 +208,7 @@ function actions(app) {
       A.fit.seen = A.fit.seen.includes(L.key) ? [L.key] : [...A.fit.seen, L.key];
       A.fit.ids = idsOf(L.look);
       A.fit.tuck = neat(L.look);
-      A.fit.coatOff = false;
+      A.fit.coatOff = A.fit.closed = A.fit.midClosed = false;
       show();
     },
     fitwear() {

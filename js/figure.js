@@ -140,7 +140,7 @@ function hangTop(im, M, type) {
   const neck = hooded || type === 'hoodie' ? centre : (collar[0] + collar[1]) / 2;
   /* how wide it is across the shoulders, as a share of its length */
   const row = M.rows[Math.round(from + (M.bottom - from) * .2)];
-  return { c: im, M, cx: neck * .6 + centre * .4, from, hooded, shoulders: (row[1] - row[0]) / Math.max(1, M.bottom - from) };
+  return { c: im, M, cx: clamp(neck * .6 + centre * .4, M.w * .3, M.w * .7), from, hooded, shoulders: (row[1] - row[0]) / Math.max(1, M.bottom - from) };
 }
 /* Tucked in: take away the body of the shirt below the waist, and leave long sleeves that hang beside it.
    half is how far the trousers reach either side of the middle, in pixels. */
@@ -172,6 +172,54 @@ function tucked(p, cut, half, type) {
     sleeves = now;
   }
   return { ...p, c };
+}
+
+/* Fit a flat lay in horizontal strips. Sample broad bands so pockets, cuffs and
+   gaps between sleeves don't make the silhouette wobble from row to row. */
+const opens = i => !!i && (slotOf(i) === 'outer' || ['blazer', 'cardigan'].includes(i.type));
+function drape(p, item, open, hips) {
+  const { M, from, cx } = p, h = M.bottom - from, length = LENGTH[item.type];
+  if (h < 16) return p;
+  const short = SHORT_SLEEVED.has(item.type), vest = item.type === 'vest';
+  const ease = slotOf(item) === 'outer' ? 2 : slotOf(item) === 'mid' ? 1 : 0;
+  const band = t => {
+    const rows = M.rows.slice(from + Math.floor(h * (t - .04)), from + Math.ceil(h * (t + .04)));
+    const widths = rows.map(([a, b]) => b - a).filter(w => w > 0).sort((a, b) => a - b);
+    return widths[widths.length >> 1] || M.right - M.left || 1;
+  };
+  const profile = Array.from({length: 14}, (_, i) => band(.2 + i * .045));
+  const reach = short || vest ? 0 : 11;
+  const shoulder = item.type === 'tank' ? 19 : vest ? 22 : 28;
+  const k = h / length, centre = Math.ceil(55 * k);
+  const c = make(centre * 2, M.h), g = c.getContext('2d');
+  // Keep the length and collar. Let the waist narrow and the hem follow the hips.
+  for (let y = from; y <= M.bottom; y++) {
+    const t = (y - from) / h, u = smooth(.24, short ? .45 : .64, t);
+    const hip = smooth(.55, .94, t);
+    const half = shoulder + ease + (18 + reach - shoulder) * u + hip * (2 + 14 * (hips - 1));
+    const index = clamp((Math.min(t, .74) - .2) / .045, 0, 12.99), i = Math.floor(index);
+    const width = profile[i] + (profile[i+1] - profile[i]) * (index - i);
+    const scale = 2 * half * k / (short ? profile[0] + (profile[10] - profile[0]) * u : width);
+    if (!open) {
+      g.drawImage(p.c, 0, y, M.w, 1, centre - cx * scale, y, M.w * scale, 1);
+      continue;
+    }
+    // Move both plackets apart while keeping the outside of each sleeve in place.
+    const gap = k * (6 + 2 * smooth(0, .2, t) - 3 * smooth(.2, .64, t) + 2 * hip);
+    for (const side of [-1, 1]) {
+      const w = side < 0 ? cx : M.w - cx, dest = Math.max(1, w * scale - gap);
+      const edge = centre + side * gap;
+      g.drawImage(p.c, side < 0 ? 0 : cx, y, w, 1, side < 0 ? edge - dest : edge, y, dest, 1);
+    }
+  }
+  // Shade the edges without tinting the transparent background.
+  g.globalCompositeOperation = 'source-atop';
+  const shade = g.createLinearGradient(centre - 31*k, 0, centre + 31*k, 0);
+  for (const [x, a] of [[0,.29],[.16,.13],[.35,0],[.58,0],[.84,.18],[1,.32]])
+    shade.addColorStop(x, 'rgba(18,14,11,' + a + ')');
+  g.fillStyle = shade;
+  g.fillRect(0, 0, c.width, c.height);
+  return { ...p, c, cx: centre };
 }
 
 /* ---------- garments ready to hang, the last few kept ---------- */
@@ -236,6 +284,35 @@ function mannequin(g, s, x0, y0, { head, look = {} } = {}) {
     g.fill();
   }
   g.restore();
+  // Relaxed arms, behind the cloth. Cover the wrist when a long sleeve is visible.
+  for (const side of [-1, 1]) {
+    g.save();
+    g.translate(x0, y0);
+    g.scale(side * s, s);
+    const sleeve = [look.outer, look.mid, look.top].find(i => i && i.type !== 'vest');
+    if (sleeve && !SHORT_SLEEVED.has(sleeve.type)) {
+      g.beginPath();
+      g.translate(4.5, 0);
+      g.rect(0, 88, 35, 21);
+      g.clip();
+    }
+    const skin = g.createLinearGradient(19, 0, 30, 0);
+    skin.addColorStop(0, TONE.dark);
+    skin.addColorStop(.55, TONE.light);
+    skin.addColorStop(1, TONE.mid);
+    g.fillStyle = skin;
+    g.beginPath();
+    g.moveTo(16, 35);
+    g.bezierCurveTo(25, 34, 25, 48, 27, 61);
+    g.bezierCurveTo(30, 73, 27, 85, 28, 91);
+    g.bezierCurveTo(30, 98, 27, 108, 25, 104);
+    g.lineTo(23, 96);
+    g.quadraticCurveTo(21, 101, 23, 91);
+    g.bezierCurveTo(21, 80, 19, 76, 19, 63);
+    g.quadraticCurveTo(15, 47, 16, 35);
+    g.fill();
+    g.restore();
+  }
   /* the seams of a shop mannequin */
   g.strokeStyle = 'rgba(90,78,58,.28)';
   g.lineWidth = .35 * s;
@@ -307,27 +384,31 @@ async function dress(g, P, look, opt = {}) {
     g.restore();
   };
 
-  /* photographed with the sleeves folded behind, a coat comes out too narrow for the shoulders it goes on */
-  const fill = (item, p) => ['tank', 'vest'].includes(item.type) ? 1 : clamp(41 / Math.max(1, LENGTH[item.type] * p.shoulders * .82), 1, 1.4);
-
-  /* under: what is worn on top of this. Then only the collar may show, and a little of the tail unless it is tucked. */
-  async function upper(item, { lift = 0, tuck, under } = {}) {
+  const hips = clamp(apart(...P.hips) / (19 * cm * wide), .84, 1.18);
+  const [left, right] = P.shoulders;
+  const slope = clamp(Math.atan((right.y - left.y) / (right.x - left.x || 1)) - lean, -.22, .22);
+  async function upper(item, { lift = 0, tuck, under, open } = {}) {
     let p = await prepare(item);
-    const sy = LENGTH[item.type] * cm / Math.max(1, p.M.bottom - p.from), sx = sy * .82 * wide * fill(item, p), where = above(S, 6.3 + lift);
-    if (tuck) p = tucked(p, (50 + lift) * cm / sy, 18 * wide * cm / sx, item.type);
-    if (p.hooded) p = hood(p, where, sx);
-    if (!under) return hang(p, where, sx, sy, lean);
-    const w = wide * cm, tail = (LENGTH[under.type] + 2.5) * cm;
+    const sy = LENGTH[item.type] * cm / Math.max(1, p.M.bottom - p.from), sx = sy * wide, where = above(S, 6.3 + lift);
+    if (p.hooded) p = hood(p, where, sx * .82);
+    if (tuck) p = tucked(p, (apart(S, H) / cm - 5 + lift) * cm / sy, 18 * cm / (sy * .82), item.type);
+    p = drape(p, item, open, hips);
     g.save();
     g.translate(where.x, where.y);
     g.rotate(lean);
-    g.beginPath();
-    g.ellipse(0, 1.5 * cm, 6.6 * w, 5.6 * cm, 0, 0, 7);
-    if (!opt.tuck) g.roundRect(-15 * w, 40 * cm, 30 * w, tail - 40 * cm, 2.2 * cm);
-    g.clip();
-    g.rotate(-lean);
-    g.translate(-where.x, -where.y);
-    hang(p, where, sx, sy, lean);
+    g.transform(1, slope, 0, 1, 0, 0);
+    if (under && under.type !== 'vest') {
+      const w = wide * cm;
+      g.beginPath();
+      g.moveTo(-7*w, -4*cm);
+      g.lineTo(7*w, -4*cm);
+      g.lineTo(15*w, 16*cm);
+      g.lineTo(15*w, (LENGTH[under.type]+4)*cm);
+      g.lineTo(-15*w, (LENGTH[under.type]+4)*cm);
+      g.lineTo(-15*w, 16*cm);
+      g.clip();
+    }
+    hang(p, { x: 0, y: 0 }, sx, sy, 0);
     g.restore();
   }
   /* the hood lies behind the neck, and the rest of the garment starts at its collar */
@@ -385,21 +466,21 @@ async function dress(g, P, look, opt = {}) {
 
   const coat = opt.coatOff ? null : look.outer, tuck = canTuck(look) && opt.tuck;
   if (look.shoes) await shoes(look.shoes);
-  if (tuck) await upper(look.top, { tuck, under: coat });
+  if (tuck) await upper(look.top, { tuck, under: look.mid || coat });
   if (look.bottom) await bottoms(look.bottom);
   if (look.top && !tuck) await upper(look.top, { lift: look.mid || coat ? .9 : 0, under: look.mid || coat });
   if (tuck && look.belt) belt(look.belt);
-  if (look.mid) await upper(look.mid, { lift: .3, under: coat });
-  if (coat) await upper(coat);
+  if (look.mid) await upper(look.mid, { lift: .3, under: coat, open: opens(look.mid) && look.top && !opt.midClosed });
+  if (coat) await upper(coat, { open: (look.top || look.mid) && !opt.closed });
   if (look.hat && P.crown) await hat(look.hat);
 }
 /* under a sweater nobody can see it, so there is nothing to tuck */
-const canTuck = look => !!(look.top && look.bottom && !look.mid);
+const canTuck = look => !!(look.top && look.bottom && (!look.mid || opens(look.mid)));
 
 /* ---------- one picture of a dressed figure ---------- */
 const TALL = 200, TALL_ME = 205;
 /* me: { head } puts your head on the mannequin. { photo, points } draws over the photo itself. */
-async function draw(canvas, look, { tuck, coatOff, me } = {}) {
+async function draw(canvas, look, { tuck, coatOff, closed, midClosed, me } = {}) {
   const box = canvas.getBoundingClientRect(), dpr = Math.min(2, root.devicePixelRatio || 1);
   if (!box.width || !box.height) return false;
   const c = make(box.width * dpr, box.height * dpr), g = c.getContext('2d');
@@ -408,11 +489,11 @@ async function draw(canvas, look, { tuck, coatOff, me } = {}) {
     g.translate((c.width - me.photo.width * k) / 2, (c.height - me.photo.height * k) / 2);
     g.scale(k, k);
     g.drawImage(me.photo, 0, 0);
-    await dress(g, me.points, { ...look, hat: null }, { tuck, coatOff });
+    await dress(g, me.points, { ...look, hat: null }, { tuck, coatOff, closed, midClosed });
   } else {
     const head = me && me.head, s = c.height / (head ? TALL_ME : TALL), x = c.width / 2, y = (head ? 20 : 14) * s;
-    mannequin(g, s, x, y, { head, look });
-    await dress(g, pointsOf(s, x, y), { ...look, hat: head ? null : look.hat }, { tuck, coatOff, neck: () => neckAndHead(g, s, x, y, head) });
+    mannequin(g, s, x, y, { head, look: coatOff ? { ...look, outer: null } : look });
+    await dress(g, pointsOf(s, x, y), { ...look, hat: head ? null : look.hat }, { tuck, coatOff, closed, midClosed, neck: () => neckAndHead(g, s, x, y, head) });
   }
   if (!canvas.isConnected) return false;
   canvas.width = c.width;
@@ -421,5 +502,5 @@ async function draw(canvas, look, { tuck, coatOff, me } = {}) {
   return true;
 }
 
-root.Figure = { LENGTH, draw, dress, mannequin, pointsOf, canTuck, prepare };
+root.Figure = { LENGTH, draw, dress, mannequin, pointsOf, canTuck, opens, prepare };
 })(self);
