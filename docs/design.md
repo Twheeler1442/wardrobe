@@ -39,8 +39,13 @@
 - **The checklist is the packing order.** Two lists, one of what to bring and one of how to pack it, would mean ticking things twice.
 - **The camera takes the picture, not the person.** A full-length photo of yourself needs someone else or a timer. The body finder is already on the phone, so it can say when to stop backing up.
 - **Frames, not video, go to Claude.** Faster, cheaper and more private.
-- **A figure, not a pile.** Outfits used to be loose pictures, each scaled to fill its own box. A real length for each kind of garment puts them in proportion. The mannequin and a photo of you are both reduced to six points, so there is one way to dress either.
-- **Your head on the figure comes first, your whole photo second.** Flat clothes over a photo look like a paper doll. Realistic try-on needs a paid service and an upload, so it is left out.
+- **A figure, not a pile.** Outfits used to be loose pictures, each scaled to fill its own box. A real length for each kind of garment puts them in proportion. The mannequin and a photo of you are both reduced to the same few joints, so there is one way to dress either.
+- **Your head on the figure comes first, your whole photo second.** The figure always works. A photo depends on how you stood.
+- **Bend the cloth, do not stretch the picture.** The first fitting room resized each row of pixels, so opening a jacket squeezed its pockets. A mesh that knows where the sleeves and front edges are can slide the panels round the body instead.
+- **A realistic preview without an image generator.** Image generators give freer results, but the good ones need an upload or a graphics card, and they invent: a logo turns to gibberish, a hand gains a finger. Here two small models only say what is where, and plain arithmetic does the rest. It fits on a phone, gives the same picture twice, and cannot make anything up. The price is that it will not drape a coat you photographed in a heap.
+- **Two speeds.** The instant view answers every tap. The realistic one is asked for, can be cancelled, and is kept with the exact outfit it was made for.
+- **Never switch to a server.** If a phone cannot make the preview, there is no preview. Should that ever change, it has to say who gets the photo, what is sent, what it costs and how long it is kept, before anyone agrees to it.
+- **Turn down a bad picture rather than show it.** Protected pixels are compared with the photo before the picture is saved. A failure says what went wrong and leaves the instant view alone.
 - **Your photo is kept apart from the closet.** It is not in backups, because a backup gets sent around.
 - **Restoring adds, replacing asks.** The old way swapped the whole closet for the file with a few seconds to undo. Now nothing already here changes unless you say so twice, and the old closet waits a week.
 - **A backup that is missing something says so.** It used to skip photos it could not read and call the file ready.

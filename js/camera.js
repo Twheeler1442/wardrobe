@@ -57,11 +57,16 @@ async function count(me, n) {
 }
 /* looks at the picture about once a second and says what to change. Twice good in a row, and it counts down. */
 async function watch(me) {
-  let good = 0;
+  let good = 0, hints = 0;
   while (!me.over && !me.counting) {
     if (!me.video.videoWidth) { await wait(200); continue; }
     let text; const c = frame(me.video, 720);
-    try { text = advice(await Body.find(c), c.width, c.height); } catch (e) { if (!me.over && !me.counting) say('I cannot check your position here. Line up with the outline and use the timer.'); return; }
+    try {
+      const body = await Body.find(c);
+      text = advice(body, c.width, c.height);
+      /* arms and turning only matter for the realistic preview, so after a few hints it takes the picture anyway */
+      if (!text && hints < 6 && (text = Body.tips(body)[0] || null)) hints++;
+    } catch (e) { if (!me.over && !me.counting) say('I cannot check your position here. Line up with the outline and use the timer.'); return; }
     if (me.over || me.counting) return;
     good = text ? 0 : good + 1;
     document.querySelector('#cam').classList.toggle('good', !text);

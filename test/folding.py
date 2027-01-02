@@ -25,7 +25,7 @@ FILM = """() => { const c = document.createElement('canvas'); c.width = 540; c.h
   setInterval(() => { g.fillStyle = '#9ab'; g.fillRect(0, 0, 540, 960); g.fillStyle = '#c0342b'; g.beginPath(); g.ellipse(270, 91, 50, 77, 0, 0, 7); g.fill(); g.fillRect(180, 182, 180, 730); g.fillStyle = ++n % 2 ? '#000' : '#fff'; g.fillRect(0, 0, 4, 4); }, 60);
   const get = async () => { if (window.refuse) throw new DOMException('no', 'NotAllowedError'); const s = c.captureStream(15); window.tracks.push(...s.getTracks()); return s; };
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: get } }); }"""
-STAND_IN = """() => { const at = { 0: [.5, .11], 7: [.54, .11], 8: [.46, .11], 11: [.6, .21], 12: [.4, .21], 23: [.55, .5], 24: [.45, .5], 27: [.55, .89], 28: [.45, .89] };
+STAND_IN = """() => { const at = { 0: [.5, .11], 7: [.54, .11], 8: [.46, .11], 11: [.6, .21], 12: [.4, .21], 13: [.64, .36], 14: [.36, .36], 15: [.67, .5], 16: [.33, .5], 17: [.68, .55], 18: [.32, .55], 19: [.68, .55], 20: [.32, .55], 23: [.55, .5], 24: [.45, .5], 25: [.55, .7], 26: [.45, .7], 27: [.55, .89], 28: [.45, .89] };
   const was = Studio.ask; Studio.ask = async (m, ...r) => { if (!m.pose) return was(m, ...r); if (window.broken) throw new Error('no model'); const p = new Float32Array(195), o = new Float32Array(65536);
     for (let i = 0; i < 33; i++) { const [x, y] = at[i] || [.5, .5]; p.set([x * 256, y * 256, 0, window.hidden ? -5 : 5, 5], i * 5); }
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) o[y * 256 + x] = Math.hypot((x - 128) / 26, (y - 24) / 30) < 1 || Math.abs(x - 128) < 30 && y > 40 ? 6 : -6; return { p, outline: o, present: 1 }; }; }"""

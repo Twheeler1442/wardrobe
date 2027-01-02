@@ -170,9 +170,13 @@ article.rev{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.flags{dis
 .mebox{display:grid;gap:12px;padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--rule);justify-items:start}
 .mebox .row .link{display:inline-flex;align-items:center}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .thumb{background:#e9ebe3;color:#15180f}}:root[data-theme=dark] .thumb{background:#e9ebe3;color:#15180f}
-@media(min-width:860px){.fitroom{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);align-items:center}#fitfacts{padding-right:48px}}
+@media(min-width:860px){.fitroom{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);align-items:center}#fitfacts{padding-right:48px}.pv{padding-right:48px}}
 .lining .mebox{padding:22px max(20px,4vw) 0;margin:0;border:0}.lining .mebox .soft,.lining .mebox .note{color:inherit}
 a.btn{text-decoration:none}
+
+.aimark{position:absolute;left:max(18px,4vw);top:18px;background:#15180fd9;color:#fbfcf8;font-size:14px;font-weight:600;padding:5px 11px;border-radius:14px;pointer-events:none}
+.pv{display:grid;gap:10px;justify-items:start;padding:14px max(20px,4vw) 4px}.pv p{margin:0}.pv .chip:disabled{opacity:.45}#shell .lining .pv .chip,.lining .pv .chip{border-color:currentColor;color:inherit}.lining .pv .chip[aria-pressed=true]{background:#fbfcf8;color:#15180f;border-color:#fbfcf8}.pv .note-box{color:var(--ink);margin:0;display:grid;gap:8px;justify-items:start}.pv .note-box ul{margin:0;padding-left:1.2em}.pv .link{color:inherit}.pv .row .link{display:inline-flex;align-items:center}
+.pvwork{display:grid;gap:10px;width:100%;max-width:420px;justify-items:start}.pvwork progress{width:100%;height:8px;accent-color:#fbfcf8}
 
 /* folding, one step at a time, and the bag layer by layer */
 .foldstage{position:sticky;top:0;z-index:2;margin:0 -18px;height:min(37dvh,320px);background:radial-gradient(120% 90% at 45% 30%,#f4f5f0 0 30%,#dde1d5 78%,#cfd4c6);overflow:hidden}.foldstage canvas{display:block;width:100%;height:100%}.foldstage.keep{display:flex;justify-content:center;padding:18px;height:min(30vh,240px)}.foldstage.keep img{height:100%;object-fit:contain}
