@@ -34,7 +34,7 @@ Claude does the jobs it is good at: naming what is in a photo, matching a laundr
 |---|---|
 | **Closet** | The front page: everything you own, by type, searchable. Add by photo, several at once, or by filming the rail. Each piece has a before and after slider, a wrinkle control, size, fabric, care, what it goes with, wears, cost per wear and where it is. |
 | **Outfits** | Scores every combination of clean clothes for the weather and occasion, then shows three looks on a figure: the best match, a different direction, and a wild card that tests your taste. Swap, hold or leave out any piece. Every score is broken down. |
-| **Fitting room** | Dress the mannequin, or yourself, one piece at a time. It scores what you build. Open it from your closet, an outfit or any piece. |
+| **Fitting room** | Dress the mannequin, or a photo of you, one piece at a time. It scores what you build. Once you like an outfit, a realistic preview puts it on you in your own light, made on your phone. |
 | **Laundry** | Picking an outfit marks it dirty, with one tap to keep a piece out for another wear. A photo of a pile, basket or folded stack marks what is in it dirty or clean. The hamper is sorted into whites, darks, colors, gentle and dry cleaning, going by the care label first. Then it shows you how to fold what came out of the dryer. |
 | **Taste** | Asks "which would you wear?", choosing the pair whose answer would teach it the most. Shows what it learned and how unsure it still is. |
 | **Pack** | Searches for a small set of clothes that covers every plan and workout without wearing anything past its wash limit. Then it shows the bag, layer by layer: what goes in first, where, and whether to roll it or fold it. |
@@ -59,13 +59,24 @@ No photo? Pick a type and color and you get a realistic stand-in.
 ![Six outfits on mannequins: denim jacket and jeans, tucked-in shirt and chinos, cable knit, gym clothes, blazer and trousers, puffer and beanie](docs/fitting.webp)
 
 - **Change a piece** with the arrows, by swiping across the chest, legs or feet, or by tapping one in the rows below.
-- **Open** or **Close** a jacket, blazer or cardigan over your shirt. Try **Coat off** to compare without the outer layer. These controls change the preview only.
+- **Tuck in**, **Open**, **Close** and **Coat off** do what they say. A button-down with smart trousers tucks itself in.
 
 ![One tee alone, under four open layers and under a closed denim jacket](docs/layers.webp)
 
-- **Tuck in** and **Coat off** do what they say. A button-down with smart trousers tucks itself in.
 - **Dress me** brings the next good outfit for today's weather and occasion. **Wear this** records it and sends what needs washing to the hamper.
-- **Me** asks for one full-length photo: facing the camera, head to shoes, arms a little away from your sides. Then choose *My head on the figure*, or *My whole photo* with the clothes laid over it.
+- **Me** asks for one full-length photo: facing the camera, head to shoes, arms a little away from your sides. Then choose *My head on the figure*, or *My whole photo*.
+
+**On your whole photo there are three views:**
+
+| View | What it is |
+|---|---|
+| **Original** | Your photo, unchanged. |
+| **Instant** | The clothes laid over you as you change them. Made for browsing. |
+| **AI preview** | Tap **Render realistic preview** when you have settled on an outfit. It takes the light of your photo, puts shadows between the layers, and keeps your face, hair, hands and room exactly as they were. |
+
+![A painted test person in their own clothes, then in a white tee under a denim jacket, a black tee under the same jacket, and a tucked-in shirt with jeans](docs/preview.webp)
+
+The preview is made on your phone. Your photo is never uploaded, and there is no setting that would. You can cancel it, make it again or delete it, and your photo stays as it was. It shows how things look together. It cannot tell you whether they fit.
 
 **Nobody to take it?** Tap **Take one now**. Prop the phone up and step back. It tells you when it can see all of you, counts down and takes the picture by itself.
 
@@ -103,11 +114,12 @@ npm start        # then open http://localhost:8080
 **Test it:**
 
 ```
-npm test                       # outfit engine, outline, backups. No dependencies
+npm test                       # outfit engine, draping, preview, outline, backups. No dependencies
 pip install playwright
 python3 test/browser.py        # the real app: uploads, ironing, two tabs, no-model fallback
 python3 test/safety.py         # backups, restores, and what an iPhone does differently
 python3 test/fitting.py        # every garment hangs where it should, the fitting room, and Me
+python3 test/tryon.py          # the realistic preview: what may change, cancelling, failing, nothing sent
 python3 test/folding.py        # folding, packing and the hands-free photo
 ```
 
@@ -160,7 +172,11 @@ These are simulated people. Real taste is messier.
 
 **Knowing what it is.** In Claude, Claude names each piece. Everywhere else, a tiny network guesses from the outline, inner edges and color. Tested on photos it had not seen, out of 3,775: right first time 78% of the time, in its top three 94%, and right 96% of the time when it is sure enough to file the piece without asking.
 
-**The figure.** Each garment is drawn at an estimated length (a T-shirt is 71 cm, jeans 103 cm) on a body 180 cm tall, so a shirt and a coat are the right size next to each other. It finds the cloth in the picture, finds the fork in a pair of trousers and swings each leg in until it hangs, and layers everything in the order you would put it on. The figure is only six points: shoulders, hips and ankles. A photo of you gives the same six, found on the device by the light version of MediaPipe Pose, so one piece of code dresses both. A photo with nobody in it, or someone sitting, is turned down with a reason.
+**The figure.** Each garment is drawn at an estimated length (a T-shirt is 71 cm, jeans 103 cm) on a body 180 cm tall, so a shirt and a coat are the right size next to each other. In the flat picture it finds the collar, shoulders, armholes, sleeves, front edges and hem. Where a sleeve lies against the body it follows the crease between them, and a sleeve folded away behind is borrowed from the other side. The body of the garment is then bent round a chest that is flat in front and turns away at the sides, so pockets and buttons keep their shape when a jacket opens: the front panels slide round the body instead of being squeezed. Each sleeve follows its own shoulder, elbow and wrist, and each trouser leg its own hip, knee and ankle. A photo of you gives the same points, found by the light version of MediaPipe Pose, and your own outline says how broad you are. So one piece of code dresses both.
+
+**The realistic preview.** A second small model tells hair, face, skin and clothes apart in your photo. The garments are bent to your pose at full size. Then they take on the photo's brightness and tint, the side the light comes from, and the folds of what you were wearing. If that had anything printed on it the folds are left out, so old lettering never shows through. Each layer throws a shadow on the one below. Your hair, face, neck, arms and hands go back in front, copied from the photo. Strips of your old clothes that still show are covered by the garment beside them, or by the room behind. Nothing is drawn from imagination: every pixel is your photo, a photo of your clothes, or color carried over from right beside it. This is why it is not as free as the image generators behind paid try-on services, and why it cannot add a logo or lose a finger.
+
+Before you see it, the result is checked: not one byte of your face or hands may have changed, no hand may be covered, and the clothes must cover what they should. Otherwise it is thrown away and says why. Each request belongs to one exact outfit, so a slow one never lands on a newer one. The app counts times and failures on each phone, and switches the preview off after three failures in a row or two crashes. `python3 tools/preview-benchmark.py` measures time, downloads and memory: on the desktop used for testing, 1.5 seconds in the middle, 3 at the slow end, and about 450 MB on top of the page.
 
 **Video.** Film a rail and the app finds the moments where you stopped, keeps the sharpest frame of each, and merges repeats. In Claude, those stills are sent to find and tag each garment. The video itself never leaves the device. On a 13-second test clip with five pieces it kept exactly five frames.
 
@@ -191,12 +207,15 @@ js/vault.js        backup files: writing, checking, reading, comparing
 js/pictures.js     keeps cut-outs small, also where the browser cannot save WebP
 js/safety.js       the backup, restore and Home Screen screens
 js/art.js          garment pictures and tinting
-js/figure.js       hangs garments on the mannequin or on you
-js/body.js         finds your shoulders, hips and ankles in a photo
+js/drape.js        bends a flat garment round a body. Pure functions, no DOM
+js/figure.js       draws the mannequin, and dresses it or you
+js/body.js         finds your joints in a photo, and tells skin from clothes
+js/tryon.js        makes the realistic preview. Pure functions, no DOM
+js/preview.js      which preview to make, keeping it, and when to stop trying
 js/fitting.js      the fitting room, and the figures on other screens
 js/views.js        markup        js/app.js   state and actions
 js/demo.js         the sample wardrobe
-ml/                the four models and the runner, with their licenses
+ml/                the five models and the runner, with their licenses
 tools/             trains the iron and the type guesser, makes the sample pictures, benchmark
 test/              engine, outline, backup and browser tests, run on every pull request
 docs/              design notes and the pictures above
@@ -204,7 +223,7 @@ docs/              design notes and the pictures above
 
 The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 
-**Credits.** The sample clothes are real photos from the open [clothing dataset](https://github.com/alexeygrigorev/clothing-dataset) by Alexey Grigorev and contributors, put through this app's own studio. Names, prices and wear dates are made up. [img/SOURCES.json](img/SOURCES.json) lists which photo is which. The two belts are 3D renders. The outline model is [U2-Net-p](https://github.com/xuebinqin/U-2-Net) (Apache 2.0), run by [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). The body finder is [MediaPipe Pose, light](https://github.com/google-ai-edge/mediapipe) (Apache 2.0), converted to ONNX at half precision.
+**Credits.** The sample clothes are real photos from the open [clothing dataset](https://github.com/alexeygrigorev/clothing-dataset) by Alexey Grigorev and contributors, put through this app's own studio. Names, prices and wear dates are made up. [img/SOURCES.json](img/SOURCES.json) lists which photo is which. The two belts are 3D renders. The outline model is [U2-Net-p](https://github.com/xuebinqin/U-2-Net) (Apache 2.0), run by [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). The body finder is [MediaPipe Pose, light](https://github.com/google-ai-edge/mediapipe) (Apache 2.0), converted to ONNX at half precision. Hair, skin and clothes are told apart by MediaPipe's multiclass selfie segmenter (Apache 2.0), converted to ONNX with 8-bit weights.
 
 ## Limits
 
@@ -213,9 +232,11 @@ The reasoning behind the main choices is in [docs/design.md](docs/design.md).
 - Phones often save a photo taken from straight above on its side. Claude turns those upright; without Claude there is a Turn button.
 - It irons the light and dark of a crease, not the shape of the cloth. Creases come out softer, not always gone, and deep folds, bunched hems and a tucked-under sleeve stay as they are. Laying a piece flat still helps.
 - It was trained on drawn wrinkles. On very shiny or very busy fabric it can leave creases in, and a faint detail in the same color as the cloth, like white buttons on a white shirt, can soften. *Lightly ironed* or *As it was* brings it back.
-- The first photo downloads about 17 MB of model. After that it is quick.
-- The figure shows how pieces look together, not whether they fit. The preview reshapes flat photos around the shoulders, waist and hips. Opening a layer separates the two front panels. Closing it restores the original picture. Sleeves may miss your arms and your original clothes can show at the edges.
-- *Me* has been tried on one stock photo of two people, not on a range of people, mirror selfies or very loose clothes.
+- The first photo downloads about 17 MB of model. After that it is quick. A photo of you adds 4 MB, and the first realistic preview 6 MB more.
+- The figure and the previews show how pieces look together, not whether they fit. They know the type of a garment, not its size.
+- Realistic previews want a photo facing the camera, arms hanging a little away from your sides, in fairly close clothes. With a hand hidden, crossed arms or a turned body it tells you what to change. Bulky clothes in the photo make you look broader than you are. Long sleeves show under a new T-shirt, and trousers under new shorts.
+- Shoes and hats stay as they are in your photo. A garment photographed open, folded or from the back keeps looking that way.
+- *Me* has been tried on about a dozen example photos, real people and generated ones, mostly studio shots. Not yet on mirror selfies, and not on a real iPhone, where it will be slower than the figures above.
 - The app is tested in Safari's engine on every change, but not on a real iPhone.
 - Menswear basics only. No dresses, skirts or suits as a set.
 - Folding works from a flat picture, so it cannot show tucking one shoulder of a blazer inside the other. The words cover that part.

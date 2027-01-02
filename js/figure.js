@@ -210,7 +210,7 @@ async function dress(g, P, look, opt = {}) {
   if (look.shoes) await shoes(look.shoes);
   for (const step of Drape.plan(worn, D, how)) {
     const p = worn[step.slot];
-    if (p && p.G.from - p.G.top > 4 * p.G.k && step.slot !== 'bottom' && opt.neck) hood(p);
+    if (opt.neck && ['top', 'mid', 'outer'].includes(step.slot) && p.G.from - p.G.top > 4 * p.G.k) hood(p);
     put(step);
   }
   if (look.hat && P.crown) await hat(look.hat);

@@ -1,6 +1,6 @@
 {
   "name": "loadout",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Digital closet: studio shots from phone photos, outfit scoring, laundry tracking, taste learning, packing and gap finding.",
   "scripts": {

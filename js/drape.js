@@ -195,7 +195,7 @@ function sideOf(img, O, G, s) {
   /* past the last sure row, a sleeve is touching the hem. The side carries on the way it was going. */
   const last = own.lastIndexOf(1);
   if (last < 0) edge.fill(wide, pit);
-  else { const back = Math.max(first, last - 14), lean = last - back > 5 ? clamp((edge[last] - edge[back]) / (last - back), -.05, .2) : 0; for (let i = last + 1; i <= n; i++) { edge[i] = Math.min(edge[last] + lean * (i - last), run[i] || 99); if (i > last + 6 && run[i] && Math.abs(run[i] - edge[i]) < .8) own[i] = 1; } }
+  else { const back = Math.max(first, last - 14), lean = last - back > 5 ? clamp((edge[last] - edge[back]) / (last - back), -.05, .2) : 0; for (let i = last + 1; i <= n; i++) { edge[i] = Math.min(edge[last] + lean * (i - last), run[i] > body * .7 ? run[i] : 99); if (i > last + 6 && run[i] && Math.abs(run[i] - edge[i]) < .8) own[i] = 1; } }
   /* where there is no gap to see, follow the darkest or sharpest line near where the side should be */
   for (let top = pit; top <= n && long; top++) {
     if (own[top]) continue;

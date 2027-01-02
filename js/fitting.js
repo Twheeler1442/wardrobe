@@ -168,7 +168,7 @@ async function drawOne(c) {
 }
 function paint(el) {
   for (const b of el.querySelectorAll('#racks .thumb[aria-pressed=true]')) b.parentNode.scrollLeft = centred(b);
-  for (const c of el.querySelectorAll('canvas[data-fig]')) line = line.then(openMe).then(() => drawOne(c)).catch(() => { });
+  for (const c of el.querySelectorAll('canvas[data-fig]')) line = line.then(openMe).then(() => drawOne(c)).catch(e => console.warn('Loadout: a figure was not drawn.', e));
   return line;
 }
 let resized;

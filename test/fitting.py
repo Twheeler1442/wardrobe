@@ -96,6 +96,8 @@ with sync_playwright() as p:
             waist, chest = layer({'top': ['oxford', blue], 'bottom': ['chinos', sand], 'outer': ['denimjacket', red]}, {'tuck': tuck, **o}, [[0, 58], [0, 25]])
             if not near(waist, sand if tuck else blue, 110) or not near(chest, red if state == 'closed' else blue): bad[f'{state}, {"tucked" if tuck else "untucked"}'] = [waist, chest]
     check('tucked and untucked are right with the jacket open, closed and off', not bad, bad)
+    got = layer({'top': ['oxford', blue], 'bottom': ['chinos', sand], 'belt': ['belt', green]}, {'tuck': True}, [[7, 44.5], [0, 30], [7, 56]])
+    check('a belt goes round the waistband of a tucked-in shirt', near(got[0], green, 90) and near(got[1], blue) and near(got[2], sand, 110), got)
     for what, body in (('tilted shoulders', {'lean': 9}), ('a photo saved before arms were recorded', {'arms': False}), ('a bent arm', {'bend': True})):
         got = layer({'top': ['longsleeve', blue], 'outer': ['vest', red]}, {'photo': body}, [[0, 20], [8, 30], 'elbow'])
         check(f'clothes sit right on {what}', near(got[0], blue) and near(got[1], red) and near(got[2], blue), got)
@@ -164,6 +166,7 @@ with sync_playwright() as p:
     got.value.save_as(f); close(d); z = zipfile.ZipFile(f); ids = {i for x in items(d) for i in (x.get('orig'), x.get('photo'), x.get('rough'), x.get('before')) if i}
     check('your photo is not in the backup', len(z.namelist()) == len(ids) + 1 and b'"me"' not in z.read('closet.json'), z.namelist())
     d.locator('[data-do=meremove]').click(); d.wait_for_timeout(700)
-    check('deleting your photo removes it for good', d.evaluate("Store.me.load()") is None and not d.evaluate(RED_HEAD)); b.close()
+    check('deleting your photo removes it for good', d.evaluate("Store.me.load()") is None and not d.evaluate(RED_HEAD))
+    check('every figure was drawn', not [t for t in said if 'not drawn' in t], [t for t in said if 'not drawn' in t][:2]); b.close()
 
 finish()
