@@ -114,6 +114,13 @@ with sync_playwright() as p:
     pid = items(d)[0]['photo']; before = d.evaluate(SIZES)[pid]; d.reload(); ready(d); d.evaluate("() => Store.slim()"); after = d.evaluate(SIZES)[pid]
     check('big pictures from before are shrunk in place', before[1] == 'image/png' and after[0] < before[0] / 2 and d.evaluate(ALL_LOAD), [before, after]); c.close()
 
+    # ---- a private window, where Safari refuses to keep files ----
+    c = phone(b, private=True); d = c.new_page(); d.goto(URL); ready(d); upload(d, 'tee-white'); close(d); L = items(d)
+    check('a photo saves in a private window too', len(L) == 1 and d.evaluate(ALL_LOAD), L); c.close()
+    c = phone(b); c.add_init_script("""(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (v instanceof Blob) throw new DOMException('no files here', 'DataCloneError'); return put.call(this, v, k); }; })()""")
+    d = c.new_page(); d.goto(URL); ready(d); upload(d, 'tee-white'); close(d); d.reload(); ready(d); d.wait_for_selector('.cell')
+    check('and where the browser refuses files it keeps the bytes', len(items(d)) == 1 and d.evaluate(ALL_LOAD)); c.close()
+
     # ---- an iPhone: Safari and the Home Screen do not share a closet ----
     c = phone(b, user_agent=IPHONE); d = c.new_page(); d.goto(URL); ready(d); t = d.inner_text('#view')
     check('on an iPhone in Safari the Home Screen step comes before the first upload', 'Add to Home Screen' in t and not d.locator('#files').count(), t[:300])

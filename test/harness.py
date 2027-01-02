@@ -3,7 +3,7 @@
     python3 test/browser.py                 Chrome
     BROWSER=webkit python3 test/browser.py  the engine inside Safari (playwright install webkit)
 """
-import functools, http.server, json, os, sys, threading
+import functools, http.server, json, os, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -29,13 +29,25 @@ def check(name, ok, more=''):
     done.append((name, bool(ok)))
     print(('ok    ' if ok else 'FAIL  ') + name + (f'  {more}' if more != '' and not ok else ''), flush=True)
 
+class Kept:
+    """Safari's engine treats an ordinary test window as a private one, and a private window cannot keep files.
+    So each phone gets its own folder on disk, like a real one."""
+    def __init__(self, p): self.p, self.open, self.private = p, [], p.webkit.launch()
+    def new_context(self, **k):
+        c = self.p.webkit.launch_persistent_context(tempfile.mkdtemp(), **k); self.open.append(c); return c
+    def close(self):
+        for c in self.open:
+            try: c.close()
+            except Exception: pass
+        self.private.close()
+
 def launch(p):
-    if ENGINE == 'webkit': return p.webkit.launch()
+    if ENGINE == 'webkit': return Kept(p)
     chrome = next((c for c in [os.environ.get('CHROME'), '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'] if c and os.path.exists(c)), None)
     return p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
 
-def phone(b, **k):
-    c = b.new_context(**{'viewport': {'width': 390, 'height': 844}, 'has_touch': True, 'is_mobile': True, **k})
+def phone(b, private=False, **k):
+    c = (getattr(b, 'private', b) if private else b).new_context(**{'viewport': {'width': 390, 'height': 844}, 'has_touch': True, 'is_mobile': True, **k})
     c.on('weberror', lambda e: errors.append(str(e.error)[:300]))
     return c
 

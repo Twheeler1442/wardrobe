@@ -7,7 +7,10 @@ const connect = () => C.ready = C.ready || (async () => { const cl = root.claude
 
 /* ---- IndexedDB ---- */
 let idb; const open = () => idb = idb || new Promise((ok, no) => { const r = indexedDB.open('loadout', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const kv = async (mode, fn) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); };
+const kv = async (mode, fn) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('not saved')); }); };
+
+/* a file as plain bytes, and back */
+const bare = async blob => ({ bytes: await blob.arrayBuffer(), type: blob.type }), whole = f => !f || f instanceof Blob ? f : new Blob([f.bytes], { type: f.type });
 
 /* ---- Claude database: one document per garment, one for everything else ---- */
 const itemsPath = () => `data/users/${C.uid}/closet/items`, statePath = () => `data/users/${C.uid}/loadout`; let saved = new Map(), savedState = '';
@@ -30,7 +33,7 @@ async function fresh() { if (C.db || !canSave || dirty) return; try { const S = 
 async function sweep(S) { try { const kept = await asides(), used = new Set([S, ...kept.map(a => a.S)].flatMap(x => x.items).flatMap(photosOf)), keys = await kv('readonly', s => s.getAllKeys()), old = Date.now() - 864e5; for (const k of keys) if (/^ph/.test(k) && !used.has(k) && parseInt(k.slice(2, 10), 36) < old) await kv('readwrite', s => s.delete(k)); } catch (e) { } }
 
 /* ---- you: a photo for the fitting room. Kept apart from the closet, on this device only, and never in a backup ---- */
-const me = { load: () => kv('readonly', s => s.get('me')), save: rec => kv('readwrite', s => s.put(rec, 'me')), remove: () => kv('readwrite', s => s.delete('me')) };
+const me = { load: async () => { const r = await kv('readonly', s => s.get('me')); return r && { ...r, photo: whole(r.photo) }; }, save: async r => { const rec = { ...r, photo: await bare(r.photo) }; return kv('readwrite', s => s.put(rec, 'me')); }, remove: () => kv('readwrite', s => s.delete('me')) };
 
 let dirty = false, canSave = false, chain = Promise.resolve(), timer, retry, onError = () => { }, onState = () => { };
 async function load(kind) {
@@ -51,6 +54,14 @@ const keep = () => { try { if (navigator.storage && navigator.storage.persist) n
 /* ---- photos ---- */
 /* every picture a piece can have: the photo itself, the one shown, one with its creases, one fully ironed, and the lined-up before */
 const { PICS, photosOf } = Vault;
+/* Some Safari windows, private ones among them, refuse to keep a file in their database. The same bytes without
+   the file around them are fine. */
+async function putFile(id, blob) {
+  try { await kv('readwrite', s => s.put(blob, id)); } catch (e) {
+    const b = await bare(blob);
+    await kv('readwrite', s => s.put(b, id));
+  }
+}
 async function addPhoto(blob) {
   if (await connect() && C.assets) {
     const a = await C.assets.upload(await Pictures.plain(blob));
@@ -58,7 +69,7 @@ async function addPhoto(blob) {
     return a.id;
   }
   const id = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  await kv('readwrite', s => s.put(blob, id));
+  await putFile(id, blob);
   return id;
 }
 /* the file itself, exactly as it was saved */
@@ -68,7 +79,7 @@ async function raw(id) {
     if (!r.ok) throw new Error('photo ' + r.status);
     return r.blob();
   }
-  const b = await kv('readonly', s => s.get(id));
+  const b = whole(await kv('readonly', s => s.get(id)));
   if (!b) throw new Error('photo missing');
   return b;
 }
@@ -92,10 +103,10 @@ async function slim(most = 30) {
   for (const id of keys) {
     if (done >= most || document.hidden) break;
     try {
-      const big = await kv('readonly', s => s.get(id));
+      const big = whole(await kv('readonly', s => s.get(id)));
       if (!big || big.type !== 'image/png') continue;
       const c = await Pictures.draw(big), small = await Pictures.split(c), back = await Pictures.draw(small);
-      if (small.size < big.size && back.width === c.width && back.height === c.height) await kv('readwrite', s => s.put(small, id));
+      if (small.size < big.size && back.width === c.width && back.height === c.height) await putFile(id, small);
       done++;
     } catch (e) { /* it stays as it was */ }
   }
