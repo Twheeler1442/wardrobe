@@ -20,13 +20,28 @@ const cost = (px, p, c) => { let m = -1e9; for (const a of c) { const e = a[3] -
 function mask(img, w, h, bias = 0, holes = false, crowd = false, seen0 = null) {
   const n = w * h, px = lab(img, n), P = new Float32Array(n), prior = new Float32Array(n), ring = Math.max(3, Math.round(Math.min(w, h) * .04)), bg = [], fg = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, dx = (x / w - .5) * 2, dy = (y / h - .5) * 2, r = Math.hypot(dx, dy * .95), edge = x < ring || y < ring || x >= w - ring || y >= h - ring; if (seen0) { const p = Math.min(.995, Math.max(.005, seen0[i])); prior[i] = Math.log(p / (1 - p)) * .95 + bias; if (p < .12) bg.push(i); else if (p > .85) fg.push(i); continue; } prior[i] = (edge ? -3.2 : Math.max(-1.2, (.86 - r) * 1.5)) + bias; if (edge) bg.push(i); else if (r < .42) fg.push(i); }
-  if (seen0 && (bg.length < 40 || fg.length < 40)) seen0 = null; const trust = seen0 ? .3 : .5;
-  let B = bg, F = fg; const nb = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]; let beta = 0, m = 0; for (let i = w; i < n - 1; i += 3) { for (let k = 0; k < 3; k++) beta += (px[i * 3 + k] - px[(i - w) * 3 + k]) ** 2; m++; } beta = 1 / (2 * beta / m + 1e-5);
+  if (seen0 && (bg.length < 40 || fg.length < 40)) seen0 = null; const trust = seen0 ? .36 : .5;
+  let B = bg, F = fg;
+  /* The model can be wrong in both directions: floor showing between a sleeve and the body passes for
+     cloth, and a sleeve it lost track of passes for floor. Left alone, that sleeve's colour becomes one of
+     the floor's colours and every round after that makes it worse. So a "floor" spot that is several times
+     closer to the cloth than to anything seen around the edge of the photo is not used to learn the floor. */
+  let stray = null;
+  if (seen0) {
+    const gap = (L, i) => { let m = 9; for (const a of L) { const e = (px[i * 3] - a[0]) ** 2 * .6 + (px[i * 3 + 1] - a[1]) ** 2 * 1.5 + (px[i * 3 + 2] - a[2]) ** 2 * 1.5; if (e < m) m = e; } return m; };
+    const core = fg.filter(i => seen0[i] > .97), rim = bg.filter(i => { const x = i % w, y = (i / w) | 0; return x < ring * 2 || y < ring * 2 || x >= w - ring * 2 || y >= h - ring * 2; });
+    if (core.length > 60 && rim.length > 60) {
+      const cloth = kmeans(px, core, 5), C = kmeans(px, rim, 6), held = C.map(() => 0); for (const i of rim) { let m = 9, k = 0; C.forEach((a, q) => { const e = gap([a], i); if (e < m) { m = e; k = q; } }); held[k]++; }
+      const floor = C.filter((a, q) => held[q] > rim.length * .08); if (floor.length) { stray = new Uint8Array(n); for (let i = 0; i < n; i++) { const c = gap(cloth, i); if (c < .03 && c * 5 < gap(floor, i)) stray[i] = 1; } const clean = bg.filter(i => !stray[i]); if (clean.length > bg.length * .7 && clean.length > 40) B = clean; else stray = null; }
+    }
+    const far = kmeans(px, B, 6), own = fg.filter(i => !far.some(a => gap([a], i) < Math.max(.0016, a[4] * 1.2))); if (own.length > fg.length * .72 && own.length > 40) F = own;
+  }
+  const nb = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]; let beta = 0, m = 0; for (let i = w; i < n - 1; i += 3) { for (let k = 0; k < 3; k++) beta += (px[i * 3 + k] - px[(i - w) * 3 + k]) ** 2; m++; } beta = 1 / (2 * beta / m + 1e-5);
   const wt = new Float32Array(n * 8); for (let i = 0; i < n; i++) { const x = i % w; for (let k = 0; k < 8; k++) { const j = i + nb[k]; if (j < 0 || j >= n || Math.abs(j % w - x) > 1) continue; const p = i * 3, q = j * 3; wt[i * 8 + k] = Math.exp(-beta * .5 * ((px[p] - px[q]) ** 2 + (px[p + 1] - px[q + 1]) ** 2 + (px[p + 2] - px[q + 2]) ** 2)) * (k > 3 ? .7 : 1); } }
-  for (let round = 0; round < 5; round++) {
-    const cb = kmeans(px, B, 6), cf = kmeans(px, F, 5), U = new Float32Array(n); for (let i = 0; i < n; i++) { U[i] = Math.max(-6, Math.min(6, (cost(px, i * 3, cf) - cost(px, i * 3, cb)) * trust)) + prior[i]; P[i] = 1 / (1 + Math.exp(-U[i])); }
+  let cf, cb; for (let round = 0; round < 5; round++) {
+    cb = kmeans(px, B, 6); cf = kmeans(px, F, 5); const U = new Float32Array(n); for (let i = 0; i < n; i++) { U[i] = Math.max(-6, Math.min(6, (cost(px, i * 3, cf) - cost(px, i * 3, cb)) * trust)) + prior[i]; P[i] = 1 / (1 + Math.exp(-U[i])); }
     for (let it = 0; it < 16; it++) for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < 8; k++) { const v = wt[i * 8 + k]; if (v) s += v * (2 * P[i + nb[k]] - 1); } P[i] = 1 / (1 + Math.exp(-(U[i] + s * 1.35))); }
-    B = []; F = []; for (let i = 0; i < n; i++) (P[i] > .5 ? F : B).push(i); if (F.length < 40 || B.length < 40) break;
+    B = []; F = []; for (let i = 0; i < n; i++) if (P[i] > .5) F.push(i); else if (!stray || !stray[i]) B.push(i); if (F.length < 40 || B.length < 40) break;
   }
   // smooth the outline (majority vote), keep the biggest piece plus anything close to its size, fill holes that do not reach the frame
   let bin = new Uint8Array(n); for (let i = 0; i < n; i++) bin[i] = P[i] > .5 ? 1 : 0;
@@ -36,10 +51,21 @@ function mask(img, w, h, bias = 0, holes = false, crowd = false, seen0 = null) {
   const lbl = new Int32Array(n), size = [0]; let id = 0; for (let i = 0; i < n; i++) if (!lbl[i] && bin[i]) { const st = [i]; lbl[i] = ++id; let c = 0; while (st.length) { const a = st.pop(); c++; for (let k = 0; k < 4; k++) { const j = a + nb[k]; if (j < 0 || j >= n || Math.abs(j % w - a % w) > 1 || lbl[j] || !bin[j]) continue; lbl[j] = id; st.push(j); } } size.push(c); }
   const top = Math.max(...size), out = new Uint8Array(n); for (let i = 0; i < n; i++) if (lbl[i] && size[lbl[i]] > top * (crowd ? .7 : .3)) out[i] = 1;
   if (!holes) for (let it = 0; it < 4; it++) { const q = out.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!out[i] && full[i] && (out[i - 1] || out[i + 1] || out[i - w] || out[i + w])) q[i] = 1; } out.set(q); }
+  if (seen0 && cf.length && cb.length) reclaim(out, px, cf, cb, w, h);
   const seen = new Uint8Array(n), st = []; for (let i = 0; i < n; i++) { const x = i % w, y = (i / w) | 0; if ((x === 0 || y === 0 || x === w - 1 || y === h - 1) && !out[i]) { seen[i] = 1; st.push(i); } } while (st.length) { const i = st.pop(); for (let k = 0; k < 4; k++) { const j = i + nb[k]; if (j < 0 || j >= n || Math.abs(j % w - i % w) > 1 || seen[j] || out[j]) continue; seen[j] = 1; st.push(j); } }
   let area = 0, side = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; for (let i = 0; i < n; i++) { if (!seen[i] && !holes) out[i] = 1; if (out[i]) { area++; const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
   const e = ring + 2; for (let y = e; y < h - e; y++) side += out[y * w + e] + out[y * w + w - 1 - e]; for (let x = e; x < w - e; x++) side += out[e * w + x] + out[(h - 1 - e) * w + x];
   return { out, area: area / n, touch: side / (2 * (w + h - 4 * e)), box: [x0 / w, y0 / h, (x1 - x0) / w, (y1 - y0) / h] };
+}
+/* The model sometimes stops short of a cuff or a hem. Walk outward from the outline over anything that is
+   clearly the garment's colour and clearly not the background's, and keep what was found if it is solid. */
+function reclaim(out, px, cf, cb, w, h) {
+  const n = w * h, like = new Uint8Array(n), add = new Uint8Array(n), st = []; let area = 0;
+  for (let i = 0; i < n; i++) { if (out[i]) { area++; st.push(i); } else if (cost(px, i * 3, cf) - cost(px, i * 3, cb) > 3.2) like[i] = 1; }
+  /* ignore stray dots: a spot counts when most of its surroundings agree */
+  const solid = new Uint8Array(n); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let s = 0; for (let v = -2; v < 3; v++) for (let u = -2; u < 3; u++) { const j = (y + v) * w + x + u; s += like[j] | out[j]; } if (s > 15) solid[y * w + x] = 1; }
+  let found = 0; while (st.length) { const i = st.pop(), x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !out[j] && !add[j] && solid[j]) { add[j] = 1; found++; st.push(j); } }
+  if (found > area * .004 && found < area * .35) for (let i = 0; i < n; i++) if (add[i]) out[i] = 1;
 }
 /* most common garment colour, ignoring edges, highlights and deep shadow */
 function mainColor(d, m, w, h) { const bins = new Map(); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = y * w + x; if (!m[i] || !m[i - 2] || !m[i + 2] || !m[i - 2 * w] || !m[i + 2 * w]) continue; const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], k = (r >> 5) << 6 | (g >> 5) << 3 | b >> 5, t = bins.get(k) || [0, 0, 0, 0]; t[0] += r; t[1] += g; t[2] += b; t[3]++; bins.set(k, t); }

@@ -1,12 +1,27 @@
-/* Runs the cut-out model off the main thread, so the page stays smooth.
-   In: an RGBA picture. Out: how likely each spot is to be the garment, on a 320 x 320 grid. */
+/* Runs the two models off the main thread, so the page stays smooth: one finds the garment,
+   the other finds the creases in it. */
 import * as ort from '../ml/ort.wasm.bundle.min.mjs';
 const N = 320, MEAN = [.485, .456, .406], STD = [.229, .224, .225], at = f => new URL('../ml/' + f, import.meta.url);
 ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error';
 const get = async (f, as) => { const r = await fetch(at(f)); if (!r.ok) throw new Error(f + ' ' + r.status); return r[as](); };
-let ready; const open = () => ready = ready || (async () => { const [w, m] = await Promise.all([get('ort-wasm-simd-threaded.wasm', 'arrayBuffer'), get('u2netp.json', 'json')]), t = atob(m.onnx), b = new Uint8Array(t.length); for (let i = 0; i < b.length; i++) b[i] = t.charCodeAt(i); ort.env.wasm.wasmBinary = w; return ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); })();
-onmessage = async e => {
-  const { id, rgba } = e.data; try { const s = await open(); if (!rgba) return postMessage({ id, ok: true }); const n = N * N, x = new Float32Array(n * 3); let top = 1; for (let i = 0; i < n * 4; i++) if (i % 4 < 3 && rgba[i] > top) top = rgba[i];
-    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[c * n + i] = (rgba[i * 4 + c] / top - MEAN[c]) / STD[c]; const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, N, N]) }), p = Float32Array.from(r[s.outputNames[0]].data); let lo = 1, hi = 0; for (const v of p) { if (v < lo) lo = v; if (v > hi) hi = v; }
-    postMessage({ id, p, peak: hi }, [p.buffer]); } catch (err) { postMessage({ id, error: String(err && err.message || err) }); }
-};
+const load = async f => { const t = atob((await get(f, 'json')).onnx), b = new Uint8Array(t.length); for (let i = 0; i < b.length; i++) b[i] = t.charCodeAt(i); return b; };
+const start = b => ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+let lens, iron, runner;
+const wasm = () => runner = runner || get('ort-wasm-simd-threaded.wasm', 'arrayBuffer').then(w => { ort.env.wasm.wasmBinary = w; });
+const openLens = () => lens = lens || Promise.all([wasm(), load('u2netp.json')]).then(([, b]) => start(b));
+const openIron = () => iron = iron || Promise.all([wasm(), load('iron.json')]).then(async ([, b]) => { await openLens(); return start(b); });
+
+/* where is the garment? RGBA in, likelihood out */
+async function find(rgba) {
+  const s = await openLens(), n = N * N, x = new Float32Array(n * 3); let top = 1;
+  for (let i = 0; i < n * 4; i++) if (i % 4 < 3 && rgba[i] > top) top = rgba[i];
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[c * n + i] = (rgba[i * 4 + c] / top - MEAN[c]) / STD[c];
+  const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, N, N]) }), p = Float32Array.from(r[s.outputNames[0]].data); let peak = 0; for (const v of p) if (v > peak) peak = v;
+  return { p, peak };
+}
+/* where are the creases? Log colours and a mask in, the shading to take off out */
+async function press(x, w, h) { const s = await openIron(), r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, [1, 4, h, w]) }); return { p: Float32Array.from(r[s.outputNames[0]].data) }; }
+
+/* one job at a time: the runner cannot do two at once */
+let line = Promise.resolve();
+onmessage = e => { const { id, rgba, iron: x, w, h } = e.data; line = line.then(async () => { try { const r = x ? await press(x, w, h) : rgba ? await find(rgba) : (await openLens(), openIron().catch(() => { }), {}); postMessage({ id, ok: true, ...r }, r.p ? [r.p.buffer] : []); } catch (err) { postMessage({ id, error: String(err && err.message || err) }); } }); };
